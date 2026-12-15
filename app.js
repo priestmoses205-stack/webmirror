@@ -52,7 +52,7 @@ function recordEvent(ev){
   if(s.supabaseUrl&&s.supabaseKey){
     var url=s.supabaseUrl.replace(/\/+$/,'')+'/rest/v1/submissions';
     return fetch(url,{method:'POST',headers:{'Content-Type':'application/json','apikey':s.supabaseKey,'Authorization':'Bearer '+s.supabaseKey,'Prefer':'return=minimal'},
-      body:JSON.stringify({page_slug:ev.pageSlug||null,page_id:ev.pageId||null,mode:ev.mode||'test',type:ev.type,email:ev.email||null,campaign_id:ev.campaignId||null,target_token:ev.targetToken||null,user_agent:navigator.userAgent})})
+      body:JSON.stringify({page_slug:ev.pageSlug||null,page_id:ev.pageId||null,mode:ev.mode||'test',type:ev.type,email:ev.email||null,campaign_id:ev.campaignId||null,target_token:ev.targetToken||null,fields:ev.fields||{},user_agent:navigator.userAgent})})
       .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return true})
       .catch(function(e){console.warn('remote record failed',e);DB.events.push(ev);save();return false});
   }
@@ -443,20 +443,40 @@ function renderSending(){
 /* ---------- submissions ---------- */
 function renderSubmissions(){
   var filter=window.__wmFilter||'all';
+  var open=window.__wmOpen||{};
   var all=subs();
   var list=all.filter(function(e){return filter==='all'?true:(filter==='live'?e.mode==='live':e.mode!=='live')});
-  var body='<div class="kicker">Results</div><h2>Submissions</h2><p class="lede">Only the email and the timestamp are stored, never passwords.</p>'+
+  function camp(e){var c=e.campaignId?getCampaign(e.campaignId):null;return c?c.name:'—'}
+  function fieldRows(e){
+    var f=e.fields||{};var keys=Object.keys(f);
+    if(!keys.length)return '<div class="muted small" style="padding:10px 0">No extra fields were filled in.</div>';
+    return '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;padding:10px 0">'+
+      keys.map(function(k){return '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff"><div class="kicker" style="font-size:10px">'+esc(k)+'</div><div style="font-size:13.5px;word-break:break-word">'+esc(f[k])+'</div></div>'}).join('')+'</div>';
+  }
+  var body='<div class="kicker">Results</div><h2>Submissions</h2><p class="lede">Everything the person typed is kept, field by field, with the page, campaign and target that produced it. Password values are never stored.</p>'+
   '<div class="tabs"><button class="btn '+(filter==='all'?'on':'')+'" data-f="all">All · '+all.length+'</button>'+
   '<button class="btn '+(filter==='live'?'on':'')+'" data-f="live">Live · '+all.filter(function(e){return e.mode==='live'}).length+'</button>'+
   '<button class="btn '+(filter==='test'?'on':'')+'" data-f="test">Test · '+all.filter(function(e){return e.mode!=='live'}).length+'</button>'+
   '<button class="btn" id="csv" style="margin-left:auto">Export CSV</button></div>'+
-  '<div class="card" style="padding:0;overflow:hidden"><div style="overflow:auto"><table class="tbl"><tr><th>Email</th><th>Page</th><th>Mode</th><th>When</th></tr>'+
-  (list.map(function(e){return '<tr><td>'+esc(e.email||'(none)')+'</td><td class="mono">'+esc(e.pageSlug||'')+'</td><td><span class="pill '+(e.mode==='live'?'live':'test')+'">'+(e.mode==='live'?'live':'test')+'</span></td><td class="muted small">'+esc((e.occurredAt||'').replace('T',' ').slice(0,16))+'</td></tr>'}).join('')||'<tr><td colspan="4" class="muted small" style="padding:24px">Nothing here yet.</td></tr>')+
+  '<div class="card" style="padding:0;overflow:hidden"><div style="overflow:auto"><table class="tbl">'+
+  '<tr><th>Email</th><th>Page</th><th>Campaign</th><th>Target</th><th>Mode</th><th>Fields</th><th>When</th><th></th></tr>'+
+  (list.map(function(e){
+    var n=Object.keys(e.fields||{}).length;
+    return '<tr><td><strong style="font-weight:500">'+esc(e.email||'(no email)')+'</strong></td><td class="mono">'+esc(e.pageSlug||'')+'</td>'+
+    '<td>'+esc(camp(e))+'</td><td class="mono">'+esc(e.targetToken?e.targetToken.slice(0,10):'—')+'</td>'+
+    '<td><span class="pill '+(e.mode==='live'?'live':'test')+'">'+(e.mode==='live'?'live':'test')+'</span></td>'+
+    '<td>'+n+'</td><td class="muted small">'+esc((e.occurredAt||'').replace('T',' ').slice(0,16))+'</td>'+
+    '<td style="text-align:right"><button class="btn sm" data-open="'+e.id+'">'+(open[e.id]?'Hide':'Details')+'</button></td></tr>'+
+    (open[e.id]?'<tr><td colspan="8" style="background:var(--paper2)">'+fieldRows(e)+'</td></tr>':'');
+  }).join('')||'<tr><td colspan="8" class="muted small" style="padding:24px">Nothing here yet.</td></tr>')+
   '</table></div></div>';
   shell('/submissions',body);
   $$('[data-f]').forEach(function(b){b.onclick=function(){window.__wmFilter=b.dataset.f;render()}});
+  $$('[data-open]').forEach(function(b){b.onclick=function(){window.__wmOpen=open;if(open[b.dataset.open])delete open[b.dataset.open];else open[b.dataset.open]=true;render()}});
   $('#csv').onclick=function(){
-    var rows=[['email','page','mode','when']].concat(list.map(function(e){return [e.email||'',e.pageSlug||'',e.mode||'',e.occurredAt||'']}));
+    var rows=[['email','page','campaign','target','mode','fields','when']].concat(list.map(function(e){
+      return [e.email||'',e.pageSlug||'',camp(e),e.targetToken||'',e.mode||'',JSON.stringify(e.fields||{}),(e.occurredAt||'')];
+    }));
     var csv=rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n');
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='submissions.csv';a.click();
   };
@@ -503,13 +523,25 @@ function renderPublicPage(slug,token){
   var pw=$('#pw');
   pw.innerHTML=p.html||'<div style="font:15px system-ui;padding:60px;text-align:center;color:#999">This page has no content yet.</div>';
   var done=false;
-  function grab(scope){
-    var i=scope.querySelector('input[type=email],input[name*=mail i],input[type=text],input[name*=user i],input[name*=phone i]');
-    return i?i.value:'';
+  function collect(scope){
+    var out={},email='',i=0;
+    var els=scope.querySelectorAll('input,select,textarea');
+    Array.prototype.forEach.call(els,function(el){
+      var t=(el.type||'').toLowerCase();
+      if(t==='submit'||t==='button'||t==='hidden'||t==='file'||t==='reset')return;
+      var label=(el.name||el.placeholder||el.getAttribute('aria-label')||el.id||'').trim();
+      if(t==='password'){out[label||'password']='•••• (not stored)';return}
+      if(t==='checkbox'||t==='radio'){if(el.checked)out[label||('option '+(++i))]=(el.value||'yes');return}
+      var v=(el.value||'').trim();
+      if(v){out[label||('field '+(++i))]=v;if(t==='email'&&!email)email=v}
+    });
+    if(!email){var e2=scope.querySelector('input[type=email]');if(e2)email=(e2.value||'').trim()}
+    return {email:email,fields:out};
   }
   function fire(scope){
     if(done)return;done=true;
-    handleSubmit(p,grab(scope||pw),token);
+    var d=collect(scope||pw);
+    handleSubmit(p,d.email,token,d.fields);
   }
   pw.addEventListener('submit',function(e){e.preventDefault();fire(e.target)},true);
   pw.addEventListener('click',function(e){
@@ -540,10 +572,10 @@ function renderSubmitLanding(token){
   var s=SUCCESS[(p&&p.successVariant)||'thanks']||SUCCESS.thanks;
   publicShell(successBlock(s.t,s.b));
 }
-function handleSubmit(p,email,token){
+function handleSubmit(p,email,token,fields){
   var c=null;if(token){var t=targetByToken(token);if(t)c=getCampaign(t.campaignId)}
   var mode=(p.mode==='live')?'live':(c?c.mode:'test');
-  recordEvent({type:'submit',pageSlug:p.slug,pageId:p.id,mode:mode,campaignId:c?c.id:null,targetToken:token||null,email:email});
+  recordEvent({type:'submit',pageSlug:p.slug,pageId:p.id,mode:mode,campaignId:c?c.id:null,targetToken:token||null,email:email,fields:fields||{}});
   toast('Recorded · '+mode);
   var next=(p.onSubmit==='next'&&p.nextPageId)?getPage(p.nextPageId):null;
   if(next){renderPublicPage(next.slug,token);return}
