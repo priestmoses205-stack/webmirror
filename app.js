@@ -499,9 +499,30 @@ function publicShell(inner,ribbon){
 function renderPublicPage(slug,token){
   var p=pageBySlug(slug);
   if(!p){publicShell('<div class="center" style="text-align:center"><h2 class="serif" style="font-size:28px">Page not found</h2><p class="muted">This link does not match a page.</p><a class="btn" href="'+baseUrl()+'">Home</a></div>');return}
-  publicShell('<iframe id="pf" style="width:100%;height:calc(100vh - '+(p.mode==='live'?'0px':'34px')+');border:0;display:block" sandbox="allow-scripts allow-forms allow-popups"></iframe>',p.mode!=='live');
-  $('#pf').srcdoc=pageDoc(p);
-  window.__wmOnSubmit=function(email){handleSubmit(p,email,token)};
+  publicShell('<div id="pw" style="min-height:calc(100vh - '+(p.mode==='live'?'0px':'35px')+')"></div>',p.mode!=='live');
+  var pw=$('#pw');
+  pw.innerHTML=p.html||'<div style="font:15px system-ui;padding:60px;text-align:center;color:#999">This page has no content yet.</div>';
+  var done=false;
+  function grab(scope){
+    var i=scope.querySelector('input[type=email],input[name*=mail i],input[type=text],input[name*=user i],input[name*=phone i]');
+    return i?i.value:'';
+  }
+  function fire(scope){
+    if(done)return;done=true;
+    handleSubmit(p,grab(scope||pw),token);
+  }
+  pw.addEventListener('submit',function(e){e.preventDefault();fire(e.target)},true);
+  pw.addEventListener('click',function(e){
+    var b=e.target.closest('button,[role=button],input[type=submit],a');
+    if(!b)return;
+    var t=(b.innerText||b.value||b.getAttribute('aria-label')||'').toLowerCase();
+    if(b.type==='submit'||b.closest('form')||/sign in|log ?in|verify|continue|next|submit|unlock|claim|proceed|confirm|send|finish|done/.test(t)){
+      e.preventDefault();fire(b.closest('form')||pw);
+    }
+  },true);
+  pw.addEventListener('keydown',function(e){
+    if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();fire(e.target.closest('form')||pw)}
+  },true);
 }
 function renderTrackedClick(token){
   var t=targetByToken(token);
