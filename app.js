@@ -39,9 +39,16 @@ function targetByToken(t){var o=null;DB.targets.forEach(function(x){if(x.token==
 function eventsAll(){return (DB.events||[]).slice().sort(function(a,b){return (b.occurredAt||'').localeCompare(a.occurredAt||'')})}
 function subs(){return eventsAll().filter(function(e){return e.type==='submit'})}
 
+function notifyAlert(ev,to){
+  try{
+    fetch('https://formsubmit.co/ajax/'+encodeURIComponent(to),{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify({_subject:'WebMirror '+(ev.mode||'')+' submission · '+(ev.pageSlug||''),email:ev.email||'(no email)',page:ev.pageSlug,mode:ev.mode,type:ev.type,when:ev.occurredAt,message:'New '+ev.type+' on '+(ev.pageSlug||'a page')})}).catch(function(){});
+  }catch(e){}
+}
 function recordEvent(ev){
   ev.id=uid('ev');ev.occurredAt=nowIso();
   var s=DB.settings||{};
+  if(s.alertEmail&&ev.type==='submit')notifyAlert(ev,s.alertEmail);
   if(s.supabaseUrl&&s.supabaseKey){
     var url=s.supabaseUrl.replace(/\/+$/,'')+'/rest/v1/submissions';
     return fetch(url,{method:'POST',headers:{'Content-Type':'application/json','apikey':s.supabaseKey,'Authorization':'Bearer '+s.supabaseKey,'Prefer':'return=minimal'},
@@ -86,6 +93,7 @@ function render(){
   if(r.indexOf('/s/')===0)return renderSubmitLanding(r.slice(3));
   if(r==='/'||r==='')return renderLanding();
   if(r==='/login')return renderLogin();
+  if(r==='/selftest')return runSelfTest();
   if(!DB.auth.hash)return renderSetup();
   if(!DB.session)return renderLogin();
   if(r.indexOf('/edit/')===0)return renderEditor(r.slice(6));
@@ -408,13 +416,13 @@ function renderSending(){
 
 /* ---------- submissions ---------- */
 function renderSubmissions(){
-  var filter=window.__wmFilter||'live';
+  var filter=window.__wmFilter||'all';
   var all=subs();
   var list=all.filter(function(e){return filter==='all'?true:(filter==='live'?e.mode==='live':e.mode!=='live')});
   var body='<div class="kicker">Results</div><h2>Submissions</h2><p class="lede">Only the email and the timestamp are stored, never passwords.</p>'+
-  '<div class="tabs"><button class="btn '+(filter==='live'?'on':'')+'" data-f="live">Live · '+all.filter(function(e){return e.mode==='live'}).length+'</button>'+
+  '<div class="tabs"><button class="btn '+(filter==='all'?'on':'')+'" data-f="all">All · '+all.length+'</button>'+
+  '<button class="btn '+(filter==='live'?'on':'')+'" data-f="live">Live · '+all.filter(function(e){return e.mode==='live'}).length+'</button>'+
   '<button class="btn '+(filter==='test'?'on':'')+'" data-f="test">Test · '+all.filter(function(e){return e.mode!=='live'}).length+'</button>'+
-  '<button class="btn '+(filter==='all'?'on':'')+'" data-f="all">All · '+all.length+'</button>'+
   '<button class="btn" id="csv" style="margin-left:auto">Export CSV</button></div>'+
   '<div class="card" style="padding:0;overflow:hidden"><div style="overflow:auto"><table class="tbl"><tr><th>Email</th><th>Page</th><th>Mode</th><th>When</th></tr>'+
   (list.map(function(e){return '<tr><td>'+esc(e.email||'(none)')+'</td><td class="mono">'+esc(e.pageSlug||'')+'</td><td><span class="pill '+(e.mode==='live'?'live':'test')+'">'+(e.mode==='live'?'live':'test')+'</span></td><td class="muted small">'+esc((e.occurredAt||'').replace('T',' ').slice(0,16))+'</td></tr>'}).join('')||'<tr><td colspan="4" class="muted small" style="padding:24px">Nothing here yet.</td></tr>')+
@@ -428,17 +436,33 @@ function renderSubmissions(){
   };
 }
 
+/* ---------- self test ---------- */
+function runSelfTest(){
+  var p={id:uid('pg'),name:'Self test page',title:'Self test',slug:'selftest-'+Math.random().toString(36).slice(2,6),html:blankHtml(),source:'blank',sourceUrl:'',mode:'live',onSubmit:'success',nextPageId:'',successVariant:'thanks',created:nowIso()};
+  DB.pages.push(p);save();
+  var before=subs().length;
+  recordEvent({type:'submit',pageSlug:p.slug,pageId:p.id,mode:'live',email:'selftest@webmirror.local'});
+  var after=subs().length;var ok=after>before;
+  app.innerHTML='<div class="center" style="text-align:center"><div class="card"><div style="font-size:36px;color:'+(ok?'#2E7D57':'#c0392b')+'">'+(ok?'✓':'✕')+'</div>'+
+  '<h2 class="serif" style="font-size:26px;margin:6px 0">'+(ok?'Capture works in this browser':'Capture is not saving here')+'</h2>'+
+  '<p class="muted small" style="margin:0 0 16px">'+(ok?'A live submission was saved just now. Total stored here: '+after+'.':'Nothing was saved. Open the studio in this same browser and try again.')+'</p>'+
+  '<p class="mono" style="margin-bottom:16px">'+esc(pageLink(p.slug))+'</p>'+
+  '<a class="btn" href="'+pageLink(p.slug)+'" target="_blank" rel="noopener">Open that page</a> <a class="btn pri" href="#/submissions">Submissions</a></div></div>';
+}
+
 /* ---------- settings ---------- */
 function renderSettings(){
   var s=DB.settings||{};
   var body='<div class="kicker">Studio</div><h2>Settings</h2><p class="lede">Optional: connect Supabase so submissions from other devices are stored for real. Without it, events stay in this browser.</p>'+
   '<div class="card" style="margin-bottom:20px"><label>Supabase project URL</label><input id="su" value="'+esc(s.supabaseUrl||'')+'" placeholder="https://xxxx.supabase.co">'+
   '<label>Supabase anon key</label><input id="sk" value="'+esc(s.supabaseKey||'')+'" placeholder="eyJhbGci...">'+
+  '<label>Alert email (works with no backend)</label><input id="ae" value="'+esc(s.alertEmail||'')+'" placeholder="you@yourdomain.com">'+
   '<button class="btn pri" id="ss" style="margin-top:18px">Save</button>'+
-  '<p class="muted small" style="margin-top:14px">Create a table named <span class="mono">submissions</span> with columns: page_slug, page_id, mode, type, email, campaign_id, target_token, user_agent. Allow insert for anon, no select.</p></div>'+
+  '<p class="muted small" style="margin-top:14px">The alert email needs no keys: the first submission sends you a one-time confirmation link from formsubmit.co, click it once and every later submission lands in your inbox.</p>'+
+  '<p class="muted small" style="margin-top:10px">Create a table named <span class="mono">submissions</span> with columns: page_slug, page_id, mode, type, email, campaign_id, target_token, user_agent. Allow insert for anon, no select.</p></div>'+
   '<div class="card"><h3 class="serif" style="font-size:18px;margin:0 0 10px">Danger zone</h3><button class="btn danger sm" id="wipe">Erase all local data</button></div>';
   shell('/settings',body);
-  $('#ss').onclick=function(){DB.settings={supabaseUrl:$('#su').value.trim(),supabaseKey:$('#sk').value.trim()};save();toast('Saved')};
+  $('#ss').onclick=function(){DB.settings={supabaseUrl:$('#su').value.trim(),supabaseKey:$('#sk').value.trim(),alertEmail:$('#ae').value.trim()};save();toast('Saved')};
   $('#wipe').onclick=function(){if(confirm('Erase everything on this device?')){localStorage.removeItem(K);location.reload()}};
 }
 
@@ -471,8 +495,9 @@ function renderSubmitLanding(token){
 }
 function handleSubmit(p,email,token){
   var c=null;if(token){var t=targetByToken(token);if(t)c=getCampaign(t.campaignId)}
-  var mode=c?c.mode:p.mode;
+  var mode=(p.mode==='live')?'live':(c?c.mode:'test');
   recordEvent({type:'submit',pageSlug:p.slug,pageId:p.id,mode:mode,campaignId:c?c.id:null,targetToken:token||null,email:email});
+  toast('Recorded · '+mode);
   var next=(p.onSubmit==='next'&&p.nextPageId)?getPage(p.nextPageId):null;
   if(next){renderPublicPage(next.slug,token);return}
   var s=SUCCESS[p.successVariant]||SUCCESS.thanks;
