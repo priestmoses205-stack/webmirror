@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebMirror</title>
+<style>
+:root{--bg:#0e0d0c;--card:#191715;--card2:#211e1b;--line:#2e2a26;--txt:#f4f1ec;--mut:#a09a92;--acc:#ff5722;--ok:#2fbf71;--warn:#f0a500}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+a{color:var(--acc);text-decoration:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;background:var(--card2);color:var(--txt);min-height:44px}
+button:hover{background:#2b2723}
+button.pri{background:var(--acc);color:#150c07;font-weight:700}
+button.sm{padding:6px 10px;min-height:34px;font-size:13px}
+button.danger{background:#3a1d18;color:#ff8a70}
+input,select,textarea{font:inherit;width:100%;background:#141210;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px 12px;min-height:44px}
+textarea{min-height:120px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+label{display:block;font-size:13px;color:var(--mut);margin:14px 0 6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.wrap{display:flex;min-height:100vh}
+.side{width:236px;flex:0 0 236px;background:#121110;border-right:1px solid var(--line);padding:18px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+.side h1{font-size:17px;margin:0 0 18px;letter-spacing:.4px}
+.side h1 span{color:var(--acc)}
+.side a{display:block;padding:10px 12px;border-radius:10px;color:var(--txt);font-size:14px;margin-bottom:2px}
+.side a.on{background:var(--card2);color:#fff}
+.side .foot{margin-top:20px;font-size:12px;color:#6d675f}
+.main{flex:1;padding:22px;max-width:1100px}
+h2{font-size:22px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.pill{display:inline-block;font-size:11px;padding:3px 9px;border-radius:999px;background:#2b2723;color:var(--mut)}
+.pill.live{background:#12301f;color:#5fe39b}
+.pill.test{background:#33280c;color:#ffc453}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--mut);word-break:break-all}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+.tbl th{color:var(--mut);font-weight:600;font-size:12px}
+.empty{padding:26px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;background:#1f1c19;border:1px solid var(--line);padding:11px 16px;border-radius:10px;z-index:99;font-size:14px}
+.center{max-width:420px;margin:8vh auto;padding:0 18px}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{background:#141210;color:var(--mut)}
+.tabs button.on{background:var(--card2);color:#fff}
+@media(max-width:760px){.wrap{display:block}.side{width:auto;height:auto;position:static;flex:none;display:flex;gap:6px;overflow-x:auto;padding:12px}
+.side h1{display:none}.side a{white-space:nowrap;margin:0;padding:8px 12px}.side .foot{display:none}.main{padding:16px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="app.js"></script>
+</body>
+</html>
