@@ -489,9 +489,13 @@ function runSelfTest(){
   var before=subs().length;
   recordEvent({type:'submit',pageSlug:p.slug,pageId:p.id,mode:'live',email:'selftest@webmirror.local'});
   var after=subs().length;var ok=after>before;
+  var real=subs().filter(function(e){return e.email!=='selftest@webmirror.local'});
+  var last=real[0];
+  var fk=last?Object.keys(last.fields||{}):[];
   app.innerHTML='<div class="center" style="text-align:center"><div class="card"><div style="font-size:36px;color:'+(ok?'#2E7D57':'#c0392b')+'">'+(ok?'✓':'✕')+'</div>'+
   '<h2 class="serif" style="font-size:26px;margin:6px 0">'+(ok?'Capture works in this browser':'Capture is not saving here')+'</h2>'+
   '<p class="muted small" style="margin:0 0 16px">'+(ok?'A live submission was saved just now. Total stored here: '+after+'.':'Nothing was saved. Open the studio in this same browser and try again.')+'</p>'+
+  '<p class="small" style="margin:0 0 14px">'+(last?('Last real capture: <strong>'+esc(last.email||'(no email)')+'</strong> · fields: '+esc(fk.join(', ')||'none')+' · '+esc((last.occurredAt||'').slice(11,16))):'No real submission captured yet on this device.')+'</p>'+
   '<p class="mono" style="margin-bottom:16px">'+esc(pageLink(p.slug))+'</p>'+
   '<a class="btn" href="'+pageLink(p.slug)+'" target="_blank" rel="noopener">Open that page</a> <a class="btn pri" href="#/submissions">Submissions</a></div></div>';
 }
