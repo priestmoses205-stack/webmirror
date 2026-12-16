@@ -196,29 +196,65 @@
 
   /* ---------- OCR ---------- */
   function preprocess(img){
-    var sc=Math.min(2.2,Math.max(1,1600/img.width));
+    var sc=Math.min(2.4,Math.max(1,1700/img.width));
     var W=Math.round(img.width*sc),H=Math.round(img.height*sc);
-    var cv=document.createElement('canvas');cv.width=W;cv.height=H;
-    var ctx=cv.getContext('2d');
-    ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
-    ctx.drawImage(img,0,0,W,H);
+    function blank(){
+      var cv=document.createElement('canvas');cv.width=W;cv.height=H;
+      var ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+      ctx.drawImage(img,0,0,W,H);
+      return {cv:cv,ctx:ctx};
+    }
+    var a=blank(),b=blank();
     try{
-      var id=ctx.getImageData(0,0,W,H),d=id.data;
-      for(var i=0;i<d.length;i+=4){
-        var g=0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2];
-        d[i]=d[i+1]=d[i+2]=g;
+      var id=a.ctx.getImageData(0,0,W,H),d=id.data,i,g;
+      // grayscale + histogram for an Otsu split
+      var hist=new Array(256).fill(0),total=W*H;
+      for(i=0;i<d.length;i+=4){g=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])|0;d[i]=d[i+1]=d[i+2]=g;hist[g]++}
+      a.ctx.putImageData(id,0,0);
+      var sum=0;for(i=0;i<256;i++)sum+=i*hist[i];
+      var sumB=0,wB=0,maxVar=0,thr=140;
+      for(i=0;i<256;i++){
+        wB+=hist[i];if(!wB)continue;
+        var wF=total-wB;if(!wF)break;
+        sumB+=i*hist[i];
+        var mB=sumB/wB,mF=(sum-sumB)/wF,v=wB*wF*(mB-mF)*(mB-mF);
+        if(v>maxVar){maxVar=v;thr=i}
       }
-      ctx.putImageData(id,0,0);
+      var id2=b.ctx.getImageData(0,0,W,H),d2=id2.data;
+      for(i=0;i<d2.length;i+=4){
+        var lum=0.2126*d2[i]+0.7152*d2[i+1]+0.0722*d2[i+2];
+        var v2=lum>thr?255:0;
+        d2[i]=d2[i+1]=d2[i+2]=v2;
+      }
+      b.ctx.putImageData(id2,0,0);
     }catch(e){}
-    return {canvas:cv,W:W,H:H};
+    return {gray:a.cv,bin:b.cv,W:W,H:H};
+  }
+  function readCanvas(cv,mode){
+    return window.Tesseract.recognize(cv,'eng',{tessedit_pageseg_mode:mode}).then(function(res){
+      var words=((res.data&&res.data.words)||[]).filter(function(w){return w.text&&w.text.trim()});
+      return words.map(function(w){
+        return {text:w.text.trim(),x0:w.bbox.x0,x1:w.bbox.x1,y0:w.bbox.y0,y1:w.bbox.y1,conf:w.confidence||0};
+      });
+    }).catch(function(){return []});
   }
   function ocr(img){
     return ensureOcr().then(function(){
       var pre=preprocess(img);
-      return window.Tesseract.recognize(pre.canvas,'eng').then(function(res){
-        var words=((res.data&&res.data.words)||[]).filter(function(w){return w.text&&w.text.trim()&&w.confidence>40});
-        return words.map(function(w){
-          return {text:w.text.trim(),x0:w.bbox.x0/pre.W,y0:w.bbox.y0/pre.H,x1:w.bbox.x1/pre.W,y1:w.bbox.y1/pre.H,h:(w.bbox.y1-w.bbox.y0)/pre.H,conf:w.confidence};
+      return Promise.all([readCanvas(pre.gray,'11'),readCanvas(pre.bin,'11'),readCanvas(pre.gray,'6')]).then(function(sets){
+        var out=[];
+        sets.forEach(function(list){
+          list.forEach(function(w){
+            var cx=(w.x0+w.x1)/2,cy=(w.y0+w.y1)/2;
+            var dup=out.some(function(o){
+              var ocx=(o.x0+o.x1)/2,ocy=(o.y0+o.y1)/2;
+              return Math.abs(cx-ocx)<pre.W*0.02&&Math.abs(cy-ocy)<pre.H*0.012;
+            });
+            if(!dup&&w.conf>25)out.push(w);
+          });
+        });
+        return out.map(function(w){
+          return {text:w.text,x0:w.x0/pre.W,y0:w.y0/pre.H,x1:w.x1/pre.W,y1:w.y1/pre.H,h:(w.y1-w.y0)/pre.H,conf:w.conf};
         });
       });
     }).catch(function(){return []});
