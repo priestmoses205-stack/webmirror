@@ -490,6 +490,7 @@
         return L.x0>formX+0.30;
       }).sort(function(a,b){return b.h-a.h});
       s.panelText=pl.length?pl[0].text.slice(0,80):'';
+      if(junk(s.panelText))s.panelText='';
     }
     return s;
   }
