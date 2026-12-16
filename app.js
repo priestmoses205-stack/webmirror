@@ -314,7 +314,7 @@ function buildFromFiles(files){
   });
 }
 async function fetchThroughProxy(u){
-  var proxies=['https://api.allorigins.win/raw?url='+encodeURIComponent(u),'https://corsproxy.io/?'+encodeURIComponent(u),'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)];
+  var proxies=['/api/fetch?url='+encodeURIComponent(u),'https://api.allorigins.win/raw?url='+encodeURIComponent(u),'https://corsproxy.io/?'+encodeURIComponent(u),'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)];
   for(var i=0;i<proxies.length;i++){
     try{var r=await fetch(proxies[i]);if(r.ok){var t=await r.text();if(t&&t.length>300)return t}}catch(e){}
   }
