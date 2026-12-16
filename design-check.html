@@ -10,6 +10,7 @@ iframe{width:100%;height:60vh;border:1px solid #E7E3DB;border-radius:12px;backgr
 </style></head><body>
 <h1>Design check</h1><p class="m">Pick a screenshot. WebMirror reads the design and writes the code. Nothing is published from here.</p>
 <div class="row"><input type="file" id="f" accept="image/*"><button id="go">Read the design</button><span id="stat">idle</span></div>
+<pre id="dbg" style="font:11px ui-monospace,monospace;background:#fff;border:1px solid #E7E3DB;border-radius:12px;padding:10px;max-height:30vh;overflow:auto;white-space:pre-wrap"></pre>
 <div class="grid"><textarea id="code" spellcheck="false"></textarea><iframe id="pv"></iframe></div>
 <script src="design.js"></script>
 <script>
@@ -23,6 +24,16 @@ document.getElementById('go').onclick=function(){
     code.value=items[0].html;
     pv.srcdoc='<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}</style></head><body>'+items[0].html+'</body></html>';
     stat.textContent='heading: '+s.heading+' | fields: '+s.fields.map(function(x){return x.label+'('+x.type+')'}).join(', ')+' | button: '+s.button+' | cols: '+s.columns+' | panel: '+(s.panelText||'none');
+    var img=new Image();
+    img.onload=function(){
+      WMDesign.ocr(img).then(function(words){
+        var lines=WMDesign.ocrLines(words);
+        document.getElementById('dbg').textContent='words '+words.length+'\n'+lines.map(function(L){
+          return L.cy.toFixed(3)+' h'+L.h.toFixed(3)+' x'+L.x0.toFixed(2)+'  '+L.text;
+        }).join('\n');
+      });
+    };
+    img.src=items[0].dataUrl;
     window.__designDone=1;
   });
 };

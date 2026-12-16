@@ -530,5 +530,5 @@
     });
     return {W:W,H:H,bg:pal.bg,panel:pal.panel,comps:out};
   }
-  window.WMDesign={fromScreenshots:fromScreenshots,review:review,measure:measure,specFrom:specFrom,build:build,readOne:readOne,debugComps:debugComps,ocrLines:ocrLines};
+  window.WMDesign={fromScreenshots:fromScreenshots,review:review,measure:measure,specFrom:specFrom,build:build,readOne:readOne,debugComps:debugComps,ocrLines:ocrLines,ocr:ocr};
 })();
