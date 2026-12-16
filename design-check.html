@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Design check</title>
+<style>body{font:14px Inter,system-ui;margin:0;padding:18px;background:#FCFAF7;color:#26221c}
+h1{font:500 22px Fraunces,Georgia,serif;margin:0 0 4px}p.m{color:#8f897f;font-size:13px;margin:0 0 16px}
+.row{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+button{background:#FF6B4A;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 13px Inter,system-ui;cursor:pointer}
+#stat{font:12px ui-monospace,monospace;color:#6b645c}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+textarea{width:100%;height:60vh;font:12px/1.6 ui-monospace,monospace;padding:12px;border:1px solid #E7E3DB;border-radius:12px;background:#fff}
+iframe{width:100%;height:60vh;border:1px solid #E7E3DB;border-radius:12px;background:#fff}
+</style></head><body>
+<h1>Design check</h1><p class="m">Pick a screenshot. WebMirror reads the design and writes the code. Nothing is published from here.</p>
+<div class="row"><input type="file" id="f" accept="image/*"><button id="go">Read the design</button><span id="stat">idle</span></div>
+<div class="grid"><textarea id="code" spellcheck="false"></textarea><iframe id="pv"></iframe></div>
+<script src="design.js"></script>
+<script>
+var f=document.getElementById('f'),stat=document.getElementById('stat'),code=document.getElementById('code'),pv=document.getElementById('pv');
+document.getElementById('go').onclick=function(){
+  if(!f.files.length){stat.textContent='choose a file first';return}
+  stat.textContent='reading…';
+  WMDesign.fromScreenshots(f.files,function(items){
+    if(!items.length){stat.textContent='nothing read';return}
+    var s=items[0].spec;
+    code.value=items[0].html;
+    pv.srcdoc='<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}</style></head><body>'+items[0].html+'</body></html>';
+    stat.textContent='heading: '+s.heading+' | fields: '+s.fields.map(function(x){return x.label+'('+x.type+')'}).join(', ')+' | button: '+s.button+' | cols: '+s.columns+' | panel: '+(s.panelText||'none');
+    window.__designDone=1;
+  });
+};
+</script></body></html>
