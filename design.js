@@ -472,6 +472,7 @@
         return true;
       }).sort(function(a,b){return a.cy-b.cy}).slice(0,2);
       s.sub=subs.map(function(L){return L.text}).join(' ').slice(0,200);
+      if(!/^[A-Z0-9]/.test(s.sub)||s.sub.split(/\s+/).length<3)s.sub='';
     }
     if(!s.heading&&rest.length){s.heading=rest.slice().sort(function(a,b){return b.h-a.h})[0].text.slice(0,90)}
     function junk(t){
