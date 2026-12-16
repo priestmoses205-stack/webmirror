@@ -465,7 +465,12 @@
     var head=cand.slice().sort(function(a,b){return b.h-a.h});
     if(head.length){
       s.heading=head[0].text.slice(0,90);
-      var subs=cand.filter(function(L){return L!==head[0]&&L.h<=head[0].h*0.95}).sort(function(a,b){return a.cy-b.cy});
+      var subs=cand.filter(function(L){
+        if(L===head[0]||L.h>head[0].h*0.95)return false;
+        if(Math.abs(L.x0-head[0].x0)>0.12)return false;
+        if(L.text.length<10||/@|www|\.com/i.test(L.text))return false;
+        return true;
+      }).sort(function(a,b){return a.cy-b.cy}).slice(0,2);
       s.sub=subs.map(function(L){return L.text}).join(' ').slice(0,200);
     }
     if(!s.heading&&rest.length){s.heading=rest.slice().sort(function(a,b){return b.h-a.h})[0].text.slice(0,90)}
