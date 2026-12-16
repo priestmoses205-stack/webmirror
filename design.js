@@ -607,6 +607,10 @@
       '.wmr-b{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:0;min-height:0}'+
       '.wmr-b textarea{border:0;border-right:1px solid #eee;padding:16px;font:12.5px/1.6 ui-monospace,Menlo,Consolas,monospace;resize:none;outline:none;background:#FCFAF7;color:#26221c;height:100%}'+
       '.wmr-b iframe{border:0;width:100%;height:100%;background:#fff}'+
+      '.wmr-theme{display:flex;gap:16px;align-items:center;padding:9px 18px;border-bottom:1px solid #eee;flex-wrap:wrap;background:#FCFAF7}'+
+      '.wmr-theme label{font:600 10.5px Inter,system-ui;color:#8f897f;display:flex;gap:7px;align-items:center;text-transform:uppercase;letter-spacing:.07em}'+
+      '.wmr-theme input[type=color]{width:32px;height:26px;border:1px solid #e6dfd4;border-radius:7px;background:#fff;padding:0;cursor:pointer}'+
+      '.wmr-theme select{font:12px Inter,system-ui;border:1px solid #e6dfd4;border-radius:8px;padding:5px 7px;background:#fff}'+
       '.wmr-f{display:flex;gap:10px;align-items:center;padding:12px 18px;border-top:1px solid #eee;flex-wrap:wrap}'+
       '.wmr-f .note{font:12px Inter,system-ui;color:#8f897f;margin-right:auto}'+
       '.wmr-btn{border:0;border-radius:999px;padding:11px 20px;font:600 13px Inter,system-ui;cursor:pointer}'+
@@ -617,31 +621,76 @@
     var wrap=document.createElement('div');wrap.className='wmr';
     wrap.innerHTML='<div class="wmr-in">'+
       '<div class="wmr-h"><b>Design read · code generated</b><span style="font:12px Inter,system-ui;color:#8f897f">Edit anything, then save and go live</span></div>'+
-      '<div class="wmr-tabs" id="wmr-tabs"></div>'+
+      '<div class="wmr-tabs" id="wmr-tabs"></div>'+'<div class="wmr-theme" id="wmr-theme"></div>'+
       '<div class="wmr-b"><textarea id="wmr-code" spellcheck="false"></textarea><iframe id="wmr-pv"></iframe></div>'+
       '<div class="wmr-f"><span class="note" id="wmr-note"></span><button class="wmr-btn gh" id="wmr-reset">Undo my edits</button><button class="wmr-btn gh" id="wmr-cancel">Cancel</button><button class="wmr-btn pri" id="wmr-save">Save page</button></div>'+
       '</div>';
     document.body.appendChild(wrap);
     var tabs=wrap.querySelector('#wmr-tabs'),code=wrap.querySelector('#wmr-code'),pv=wrap.querySelector('#wmr-pv'),note=wrap.querySelector('#wmr-note'),saveBtn=wrap.querySelector('#wmr-save');
     var edited=items.map(function(x){return x.html});
+    function clone(o){return JSON.parse(JSON.stringify(o||{}))}
+    var specs=items.map(function(x){return clone(x.spec)});
+    var fonts=items.map(function(){return ''});
+    function arr2hex(v){
+      if(typeof v==='string')return /^#[0-9a-f]{6}$/i.test(v)?v:'#ffffff';
+      if(!v||!v.length)return '#ffffff';
+      return '#'+v.slice(0,3).map(function(n){var h=Math.max(0,Math.min(255,Math.round(n))).toString(16);return h.length<2?'0'+h:h}).join('');
+    }
+    function hex2arr(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
+    function applyFont(h,f){
+      if(!f)return h;
+      var stack=f==='serif'?'Georgia,"Times New Roman",serif':f==='mono'?'ui-monospace,Menlo,Consolas,monospace':'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+      return h.replace(/font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif/g,'font-family:'+stack);
+    }
+    function show(h){
+      code.value=h;
+      pv.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0}</style></head><body>'+h+'</body></html>';
+    }
+    function repaint(){
+      var sp=specs[cur]||{};
+      edited[cur]=applyFont(build(sp),fonts[cur]);
+      show(edited[cur]);
+      paintTheme();
+    }
+    function paintTheme(){
+      var theme=wrap.querySelector('#wmr-theme');if(!theme)return;
+      var sp=specs[cur]||{};
+      var picks=[['bg','Background'],['panel','Panel'],['card','Card'],['text','Text'],['accent','Accent']];
+      var html=picks.filter(function(p){return p[0]!=='panel'||sp.panel}).map(function(p){
+        var v=p[0]==='accent'?(sp.btnColor||sp.accent):sp[p[0]];
+        return '<label>'+p[1]+'<input type="color" data-k="'+p[0]+'" value="'+arr2hex(v)+'"></label>';
+      }).join('');
+      html+='<label>Font<select id="wmr-font"><option value="">From design</option><option value="sans"'+(fonts[cur]==='sans'?' selected':'')+'>Clean sans</option><option value="serif"'+(fonts[cur]==='serif'?' selected':'')+'>Serif</option><option value="mono"'+(fonts[cur]==='mono'?' selected':'')+'>Mono</option></select></label>';
+      html+='<button class="wmr-btn gh" id="wmr-reread" style="padding:7px 13px;font-size:12px;margin-left:auto">Re-read from screenshot</button>';
+      theme.innerHTML=html;
+      theme.querySelectorAll('input[type=color]').forEach(function(inp){
+        inp.oninput=function(){
+          var k=inp.dataset.k,a=hex2arr(inp.value);
+          if(k==='accent'){sp.accent=a;if(sp.btnColor)sp.btnColor=a}else sp[k]=a;
+          repaint();
+        };
+      });
+      theme.querySelector('#wmr-font').onchange=function(){fonts[cur]=this.value;repaint()};
+      theme.querySelector('#wmr-reread').onclick=function(){specs[cur]=clone(items[cur].spec);fonts[cur]='';repaint();toast('Colours re-read from the screenshot')};
+    }
     function label(i){return (items.length>1?baseName+' '+(i+1):baseName)}
     function paint(){
       tabs.innerHTML=items.map(function(_,i){return '<button class="wmr-tab'+(i===cur?' on':'')+'" data-i="'+i+'">Page '+(i+1)+'</button>'}).join('');
       tabs.querySelectorAll('.wmr-tab').forEach(function(b){b.onclick=function(){cur=+b.dataset.i;paint()}});
-      code.value=edited[cur];
-      pv.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0}</style></head><body>'+edited[cur]+'</body></html>';
-      var spec=items[cur].spec||{};
+      show(edited[cur]);
+      var spec=specs[cur]||{};
       var readTxt=(spec.fields||[]).map(function(f){return f.label}).join(' · ');
-      note.textContent=(spec.columns===2?'2 columns · ':'1 column · ')+(spec.fields?spec.fields.length:0)+' field'+((spec.fields&&spec.fields.length===1)?'':'s')+(readTxt?' · read: '+readTxt:'')+' · check the words, then save';
+      note.textContent=(spec.columns===2?'2 columns · ':'1 column · ')+(spec.fields?spec.fields.length:0)+' field'+((spec.fields&&spec.fields.length===1)?'':'s')+(readTxt?' · read: '+readTxt:'')+' · accent '+arr2hex(spec.btnColor||spec.accent)+' · tweak colours, then save';
+      paintTheme();
     }
     code.addEventListener('input',function(){
       edited[cur]=code.value;
       pv.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0}</style></head><body>'+code.value+'</body></html>';
     });
-    wrap.querySelector('#wmr-reset').onclick=function(){edited[cur]=items[cur].html;paint();toast('Back to the generated code')};
+    wrap.querySelector('#wmr-reset').onclick=function(){specs[cur]=clone(items[cur].spec);fonts[cur]='';edited[cur]=items[cur].html;paint();toast('Back to the generated code')};
     wrap.querySelector('#wmr-cancel').onclick=function(){wrap.remove()};
     saveBtn.onclick=function(){
-      var out=edited.map(function(h,i){return {name:label(i),html:h,spec:items[i].spec,designRef:items[i].dataUrl}});
+      var out=edited.map(function(h,i){return {name:label(i),html:h,spec:specs[i]||items[i].spec,designRef:items[i].dataUrl}});
       wrap.remove();
       onSave(out);
     };
