@@ -315,10 +315,11 @@
         var out=[];
         sets.forEach(function(list){
           list.forEach(function(w){
-            var cx=(w.x0+w.x1)/2,cy=(w.y0+w.y1)/2;
             var dup=out.some(function(o){
-              var ocx=(o.x0+o.x1)/2,ocy=(o.y0+o.y1)/2;
-              return Math.abs(cx-ocx)<pre.W*0.02&&Math.abs(cy-ocy)<pre.H*0.012;
+              var ox=Math.min(o.x1,w.x1)-Math.max(o.x0,w.x0);
+              var oy=Math.min(o.y1,w.y1)-Math.max(o.y0,w.y0);
+              var minW=Math.min(o.x1-o.x0,w.x1-w.x0),minH=Math.min(o.y1-o.y0,w.y1-w.y0);
+              return ox>minW*0.6&&oy>minH*0.5;
             });
             if(!dup&&w.conf>25)out.push(w);
           });
