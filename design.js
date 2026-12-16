@@ -388,7 +388,12 @@
       }).sort(function(a,b){return b.h-a.h});
       if(inBtn.length){btnLine=inBtn[0];rest=rest.filter(function(L){return L!==inBtn[0]})}
     }
-    s.button=btnLine?btnLine.text.replace(/^[^A-Za-z0-9]+/,'').slice(0,32):'';
+    if(btnLine){
+      var raw=btnLine.text.replace(/^[^A-Za-z0-9]+/,'').trim();
+      var m2=raw.match(BTN_RE);
+      if(m2&&raw.length>m2[0].length+2)raw=m2[0];
+      s.button=raw.slice(0,32);
+    }else{s.button='';}
     if(s.button)used[s.button]=1;
     // fields from labels, with the line under each label as its placeholder
     var seenY=[];
@@ -466,6 +471,7 @@
     if(!s.heading&&rest.length){s.heading=rest.slice().sort(function(a,b){return b.h-a.h})[0].text.slice(0,90)}
     function junk(t){
       if(!t)return true;
+      if(/[\]\[|{}=+<>~^_]/.test(t))return true;
       var letters=(t.match(/[A-Za-z]/g)||[]).length;
       return letters<3||letters<t.replace(/\s/g,'').length*0.6;
     }
