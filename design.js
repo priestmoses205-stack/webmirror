@@ -107,6 +107,65 @@
     }
     return total?hits/total:0;
   }
+  function rowBg(g,W,H){
+    var out=new Float32Array(H);
+    for(var y=0;y<H;y++){
+      var vals=[];
+      for(var x=0;x<W;x+=3)vals.push(g[y*W+x]);
+      vals.sort(function(a,b){return a-b});
+      out[y]=vals[Math.floor(vals.length/2)]||0;
+    }
+    return out;
+  }
+  function findBars(A){
+    var W=A.W,H=A.H,g=grayOf(A),bg=rowBg(g,W,H),rows=[];
+    for(var y=0;y<H;y++){
+      var segs=[],x=0,base=bg[y];
+      while(x<W){
+        if(Math.abs(g[y*W+x]-base)>0.042){
+          var x0=x;
+          while(x<W&&Math.abs(g[y*W+x]-base)>0.042)x++;
+          if(x-x0>=W*0.06)segs.push({x0:x0,x1:x,y:y});
+        }else x++;
+      }
+      // keep only thin lines: the rows just above and below must look like background
+      var keep=[];
+      segs.forEach(function(sg){
+        var mid=(sg.x0+sg.x1)>>1;
+        var up=(y-3>=0)?Math.abs(g[(y-3)*W+mid]-base):1;
+        var dn=(y+3<H)?Math.abs(g[(y+3)*W+mid]-base):1;
+        if(up<0.02&&dn<0.02)keep.push(sg);
+      });
+      rows.push(keep);
+    }
+    var flat=[];
+    rows.forEach(function(sg){sg.forEach(function(s){flat.push(s)})});
+    var rects=[];
+    for(var i=0;i<flat.length;i++){
+      var a=flat[i];
+      for(var j=0;j<flat.length;j++){
+        if(i===j)continue;
+        var b=flat[j];
+        if(b.y<=a.y)continue;
+        var dy=b.y-a.y;
+        if(dy<H*0.024||dy>H*0.085)continue;
+        if(Math.abs(a.x0-b.x0)>W*0.02||Math.abs(a.x1-b.x1)>W*0.02)continue;
+        var w=a.x1-a.x0;
+        if(w<W*0.1)continue;
+        rects.push({x:a.x0,y:a.y,w:w,h:dy});
+      }
+    }
+    // keep the smallest rect around each area, drop nested duplicates
+    rects.sort(function(p,q){return (p.w*p.h)-(q.w*q.h)});
+    var out=[];
+    rects.forEach(function(r){
+      var dup=out.some(function(o){
+        return Math.abs(o.x-r.x)<W*0.02&&Math.abs(o.y-r.y)<H*0.01&&Math.abs(o.w-r.w)<W*0.03&&Math.abs(o.h-r.h)<H*0.015;
+      });
+      if(!dup)out.push(r);
+    });
+    return out.slice(0,40);
+  }
   function innerStats(A,b){
     var x0=Math.round(b.x+b.w*0.28),x1=Math.round(b.x+b.w*0.72),y0=Math.round(b.y+b.h*0.3),y1=Math.round(b.y+b.h*0.7);
     var r=0,g=0,bl=0,n=0,d=A.data,vals=[],y,x;
@@ -154,11 +213,22 @@
       var boxy=(ar>=2.1&&bw>=0.11&&bh>=0.014&&bh<=0.13&&(ring>0.3||fill>0.6)&&st.sd<0.16);
       if(boxy){
         if(satOf(st.c)>0.18||st.mean<0.5){buttons.push(b);return}
-        if(st.mean>0.5){inputs.push(b);return}
+        if(st.mean>0.5&&st.sd<0.08){inputs.push(b);return}
         buttons.push(b);return
       }
       if(bw>0.45&&bh>0.4&&st.sd<0.14&&st.mean>0.72){cards.push({b:b,st:st});return}
       if(bh<0.055&&bw<0.97)texts.push(b);
+    });
+    findBars(A).forEach(function(r){
+      var bw=r.w/W,bh=r.h/H,ar=r.w/r.h;
+      if(bw<0.12||bh<0.012||bh>0.11||ar<2)return;
+      var st=innerStats(A,r);
+      if(st.sd>0.09)return;
+      var nearIn=inputs.some(function(o){return Math.abs((o.x+o.w/2)-(r.x+r.w/2))<W*0.05&&Math.abs((o.y+o.h/2)-(r.y+r.h/2))<H*0.02});
+      var nearBt=buttons.some(function(o){return Math.abs((o.x+o.w/2)-(r.x+r.w/2))<W*0.05&&Math.abs((o.y+o.h/2)-(r.y+r.h/2))<H*0.02});
+      if(nearIn||nearBt)return;
+      if(satOf(st.c)>0.18||st.mean<0.5)buttons.push(r);
+      else if(st.mean>0.5)inputs.push(r);
     });
     texts=mergeLines(texts);
     inputs.sort(function(a,b){return a.y-b.y||a.x-b.x});
@@ -196,7 +266,7 @@
 
   /* ---------- OCR ---------- */
   function preprocess(img){
-    var sc=Math.min(2.4,Math.max(1,1700/img.width));
+    var sc=Math.min(3,Math.max(1,2800/img.width));
     var W=Math.round(img.width*sc),H=Math.round(img.height*sc);
     function blank(){
       var cv=document.createElement('canvas');cv.width=W;cv.height=H;
@@ -241,7 +311,7 @@
   function ocr(img){
     return ensureOcr().then(function(){
       var pre=preprocess(img);
-      return Promise.all([readCanvas(pre.gray,'11'),readCanvas(pre.bin,'11'),readCanvas(pre.gray,'6')]).then(function(sets){
+      return Promise.all([readCanvas(pre.gray,'6'),readCanvas(pre.bin,'11')]).then(function(sets){
         var out=[];
         sets.forEach(function(list){
           list.forEach(function(w){
