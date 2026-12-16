@@ -168,13 +168,25 @@ function renderLogin(){
 function renderDashboard(){
   var all=subs();
   var live=all.filter(function(e){return e.mode==='live'}),test=all.filter(function(e){return e.mode!=='live'});
-  var body='<div class="kicker">Studio</div><h2>Dashboard</h2><p class="lede">Your pages, campaigns and captured submissions in one place. Public page links work without a login.</p>'+
-  '<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr));margin-bottom:26px">'+
+  var p=detectProvider();
+  var last=all[0];
+  var body='<div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:6px"><div><div class="kicker">Studio</div><h2 style="margin:0">Dashboard</h2></div><a class="btn pri" href="#/mirror">New page</a></div>'+
+  '<p class="lede">Pages, campaigns and captured submissions in one place. Public links work without a login.</p>'+
+  '<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr));margin-bottom:22px">'+
    stat('Pages',DB.pages.length,'#/pages')+stat('Campaigns',DB.campaigns.length,'#/campaigns')+
-   stat('Live submissions',live.length,'#/submissions')+stat('Test submissions',test.length,'#/submissions')+
+   stat('Live captures',live.length,'#/submissions')+stat('Test captures',test.length,'#/submissions')+
   '</div>'+
-  '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 class="serif" style="font-size:20px;margin:0">Recent submissions</h3><a class="btn sm" href="#/submissions">View all</a></div>'+
-   (all.slice(0,8).map(function(e){return '<div style="border-top:1px solid var(--line);padding:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong style="font-weight:500">'+esc(e.email||'(no email)')+'</strong><span class="pill '+(e.mode==='live'?'live':'test')+'">'+(e.mode==='live'?'live':'test')+'</span><span class="mono">'+esc(e.pageSlug||'')+'</span><span class="muted small" style="margin-left:auto">'+esc((e.occurredAt||'').replace('T',' ').slice(0,16))+'</span></div>'}).join('')||'<div class="empty" style="margin-top:12px">No submissions yet. Build a page in Mirror, flip it Live, then open its link.</div>')+'</div>';
+  '<div class="grid" style="grid-template-columns:1.4fr 1fr;margin-bottom:22px;align-items:start">'+
+  '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:4px"><h3 class="serif" style="font-size:19px;margin:0">Recent captures</h3><a class="btn sm" href="#/submissions">View all</a></div>'+
+   (all.slice(0,6).map(function(e){return '<div style="border-top:1px solid var(--line);padding:11px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong style="font-weight:500">'+esc(e.email||'(no email)')+'</strong><span class="pill '+(e.mode==='live'?'live':'test')+'">'+(e.mode==='live'?'live':'test')+'</span><span class="mono small">'+esc(e.pageSlug||'')+'</span><span class="muted small" style="margin-left:auto">'+esc((e.occurredAt||'').replace('T',' ').slice(0,16))+'</span></div>'}).join('')||'<div class="empty" style="margin-top:12px">Nothing captured yet. Build a page in Mirror, flip it Live, then open its link.</div>')+'</div>'+
+  '<div class="card"><h3 class="serif" style="font-size:19px;margin:0 0 12px">Delivery</h3>'+
+   '<div class="row" style="justify-content:space-between"><span class="muted small">Provider</span><span class="pill '+(p?'live':'test')+'">'+providerLabel(p)+'</span></div>'+
+   '<div class="row" style="justify-content:space-between;margin-top:10px"><span class="muted small">Storage</span><span class="pill '+((DB.settings&&DB.settings.supabaseUrl)?'live':'test')+'">'+((DB.settings&&DB.settings.supabaseUrl)?'Supabase':'this device')+'</span></div>'+
+   '<div class="row" style="justify-content:space-between;margin-top:10px"><span class="muted small">Last capture</span><span class="small">'+(last?esc((last.occurredAt||'').replace('T',' ').slice(0,16)):'—')+'</span></div>'+
+   '<a class="btn sm" href="#/sending" style="margin-top:14px">'+(p?'Manage sending':'Set up sending')+'</a></div>'+
+  '</div>'+
+  '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:4px"><h3 class="serif" style="font-size:19px;margin:0">Your pages</h3><a class="btn sm" href="#/pages">Manage</a></div>'+
+   (DB.pages.slice(0,6).map(function(pg){return '<div style="border-top:1px solid var(--line);padding:11px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong style="font-weight:500">'+esc(pg.name)+'</strong><span class="pill '+(pg.mode==='live'?'live':'test')+'">'+(pg.mode==='live'?'live':'test')+'</span><a class="mono small" href="'+pageLink(pg.slug)+'" target="_blank" rel="noopener" style="margin-left:auto">'+esc(pg.slug)+'</a></div>'}).join('')||'<div class="empty" style="margin-top:12px">No pages yet.</div>')+'</div>';
   shell('/dashboard',body);
 }
 function stat(t,v,href){return '<a class="card" href="'+href+'"><div class="kicker">'+t+'</div><div class="stat" style="margin-top:6px">'+v+'</div></a>'}
@@ -267,10 +279,13 @@ function detectFields(imageUrl,cb){
         var bw=maxx-minx+1,bh=maxy-miny+1;
         if(bw>=W*0.28&&bw<=W*0.99&&bh>=H*0.018&&bh<=H*0.16&&bw/bh>=3)boxes.push({x:minx,y:miny,w:bw,h:bh});
       }
-      boxes.sort(function(a,b){return a.y-b.y});
       if(!boxes.length){cb(null);return}
-      var f=boxes[0];
-      cb({left:+(f.x/W*100).toFixed(1),top:+(f.y/H*100).toFixed(1),width:+(f.w/W*100).toFixed(1),found:boxes.length});
+      boxes.sort(function(a,b){return b.w-a.w});
+      var widest=boxes[0].w;
+      var cluster=boxes.filter(function(b){return b.w>=widest*0.85});
+      cluster.sort(function(a,b){return a.y-b.y});
+      var f=cluster[0];
+      cb({left:+(f.x/W*100).toFixed(1),top:+(f.y/H*100).toFixed(1),width:+(f.w/W*100).toFixed(1),found:cluster.length});
     }catch(e){cb(null)}
   };
   img.onerror=function(){cb(null)};
@@ -471,21 +486,91 @@ function renderTemplates(){
     DB.templates.push({id:uid('tp'),name:n,subject:$('#ts').value,body:$('#tb').value,created:nowIso()});save();render();toast('Saved');
   };
 }
+/* ---------- mail ---------- */
+function mailCfg(){var st=DB.settings||{};return st.mail||{}}
+function detectProvider(c){
+  c=c||mailCfg();
+  if(c.provider&&c.provider!=='auto')return c.provider;
+  var k=(c.apiKey||'').trim();
+  if(/^re_/.test(k))return 'resend';
+  if(/^xkeysib-/.test(k))return 'brevo';
+  if(c.host)return 'smtp';
+  return '';
+}
+function providerLabel(p){return p==='resend'?'Resend':(p==='brevo'?'Brevo':(p==='smtp'?'SMTP':'not set'))}
+function sendMail(msg,cb){
+  var c=mailCfg(),p=detectProvider(c);
+  var from=c.fromEmail?((c.fromName||'')?(c.fromName+' <'+c.fromEmail+'>'):c.fromEmail):'';
+  function done(ok,info){if(cb)cb(!!ok,info||'')}
+  if(!p)return done(false,'No sender configured');
+  if(p==='resend'){
+    fetch('https://api.resend.com/emails',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.apiKey},body:JSON.stringify({from:from,to:[msg.to],subject:msg.subject,html:msg.html})})
+      .then(function(r){return r.json().catch(function(){return{}}).then(function(j){done(r.ok,r.ok?'sent':(j.message||('HTTP '+r.status)))})}).catch(function(e){done(false,e.message)});
+  }else if(p==='brevo'){
+    fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'Content-Type':'application/json','api-key':c.apiKey},body:JSON.stringify({sender:{name:c.fromName||'',email:c.fromEmail},to:[{email:msg.to}],subject:msg.subject,htmlContent:msg.html})})
+      .then(function(r){return r.json().catch(function(){return{}}).then(function(j){done(r.ok,r.ok?'sent':(j.message||('HTTP '+r.status)))})}).catch(function(e){done(false,e.message)});
+  }else{
+    var url=c.endpoint||(location.origin+'/api/send');
+    fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({host:c.host,port:c.port,user:c.user,pass:c.pass,from:from,to:msg.to,subject:msg.subject,html:msg.html})})
+      .then(function(r){return r.json().catch(function(){return{}}).then(function(j){done(r.ok,r.ok?'sent':(j.error||('HTTP '+r.status)))})}).catch(function(e){done(false,'SMTP endpoint not reachable')});
+  }
+}
+function targetMailLink(t){return location.origin+location.pathname+'#/t/'+t.token}
+function sendCampaign(cid){
+  var c=getCampaign(cid);if(!c)return toast('Campaign not found');
+  var list=DB.targets.filter(function(t){return t.campaignId===cid});
+  if(!list.length)return toast('No targets in that campaign');
+  if(!detectProvider())return toast('Set up delivery first');
+  var tpl=DB.templates[0]||null;
+  var ok=0,fail=0,i=0,lastErr='';
+  toast('Sending to '+list.length+'…');
+  (function next(){
+    if(i>=list.length){toast('Sent '+ok+(fail?(' · '+fail+' failed '+lastErr):''));render();return}
+    var t=list[i++];
+    var link=targetMailLink(t);
+    var subject=(tpl&&tpl.subject)||'Sign in to continue';
+    var html=(tpl&&tpl.body)?tpl.body.replace(/\{link\}/g,'<a href="'+link+'">'+link+'</a>').replace(/\{email\}/g,esc(t.email)):('<p>Hello,</p><p>Please review the document here:</p><p><a href="'+link+'">'+link+'</a></p>');
+    sendMail({to:t.email,subject:subject,html:html},function(good,info){
+      if(good)ok++;else{fail++;lastErr=info}
+      setTimeout(next,250);
+    });
+  })();
+}
 function renderSending(){
-  var body='<div class="kicker">Delivery</div><h2>Sending profiles</h2><p class="lede">Keep your SMTP details here for reference. A static page cannot send mail itself, so you send from your own tool and paste the tracked link.</p>'+
-  '<div class="card" style="margin-bottom:22px"><div class="grid" style="grid-template-columns:1fr 1fr">'+
-  '<div><label>Name</label><input id="pn" placeholder="Main SMTP"></div>'+
-  '<div><label>From address</label><input id="pf" placeholder="security@yourdomain.com"></div>'+
-  '<div><label>Host</label><input id="ph" placeholder="smtp.yourdomain.com"></div>'+
-  '<div><label>Port</label><input id="pp" type="number" placeholder="587"></div>'+
-  '<div><label>Username</label><input id="pu" placeholder="apikey"></div></div>'+
-  '<button class="btn pri" id="savep" style="margin-top:16px">Save profile</button><p class="muted small" style="margin-top:12px">Never enter your password here. This build stores nothing secret.</p></div>'+
-  (DB.profiles.length?('<div class="grid">'+DB.profiles.map(function(p){return '<div class="card"><h3 class="serif" style="font-size:18px;margin:0 0 4px">'+esc(p.name)+'</h3><div class="muted small">'+esc(p.from)+'</div><div class="mono" style="margin-top:8px">'+esc(p.host)+':'+esc(p.port)+'</div></div>'}).join('')+'</div>'):'<div class="empty">No profiles yet.</div>');
+  var c=mailCfg(),p=detectProvider(c);
+  var camps=DB.campaigns.map(function(x){var n=DB.targets.filter(function(t){return t.campaignId===x.id}).length;return '<option value="'+x.id+'">'+esc(x.name)+' · '+n+' target'+(n===1?'':'s')+'</option>'}).join('');
+  var body='<div class="kicker">Delivery</div><h2>Sending</h2><p class="lede">Pick a provider and paste one key. Auto picks the right one from what you paste: a key starting re_ is Resend, xkeysib- is Brevo, and an SMTP host switches to the SMTP relay.</p>'+
+  '<div class="card" style="margin-bottom:20px"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px"><h3 class="serif" style="font-size:19px;margin:0">Sender</h3><span class="pill '+(p?'live':'test')+'">'+providerLabel(p)+'</span></div>'+
+  '<div class="grid" style="grid-template-columns:1fr 1fr">'+
+  '<div><label>Provider</label><select id="mprov"><option value="auto">Auto detect</option><option value="resend">Resend</option><option value="brevo">Brevo</option><option value="smtp">SMTP relay</option></select></div>'+
+  '<div><label>API key (Resend or Brevo)</label><input id="mkey" value="'+esc(c.apiKey||'')+'" placeholder="re_... or xkeysib-..."></div>'+
+  '<div><label>From name</label><input id="mfn" value="'+esc(c.fromName||'')+'" placeholder="IT Support"></div>'+
+  '<div><label>From address</label><input id="mfe" value="'+esc(c.fromEmail||'')+'" placeholder="security@yourdomain.com"></div>'+
+  '</div><details style="margin-top:14px"><summary class="small" style="cursor:pointer;color:var(--ink2)">SMTP details</summary><div class="grid" style="grid-template-columns:1fr 1fr;margin-top:12px">'+
+  '<div><label>Host</label><input id="mh" value="'+esc(c.host||'')+'" placeholder="smtp.gmail.com"></div>'+
+  '<div><label>Port</label><input id="mp" type="number" value="'+esc(c.port||'')+'" placeholder="587"></div>'+
+  '<div><label>Username</label><input id="mu" value="'+esc(c.user||'')+'" placeholder="you@gmail.com"></div>'+
+  '<div><label>Password or app password</label><input id="mpw" type="password" value="'+esc(c.pass||'')+'" placeholder="16-character app password"></div>'+
+  '<div style="grid-column:1/-1"><label>SMTP relay endpoint</label><input id="mep" value="'+esc(c.endpoint||'')+'" placeholder="https://your-site.vercel.app/api/send"></div>'+
+  '</div><p class="muted small" style="margin-top:10px">Gmail and other real SMTP servers cannot be reached from a browser, so SMTP goes through the small relay included at api/send.js. Deploy the folder to Vercel and it is live at /api/send.</p></details>'+
+  '<div class="row" style="margin-top:16px"><button class="btn pri" id="msave">Save sender</button><button class="btn" id="mtest">Send test to myself</button></div>'+
+  '<p class="muted small" style="margin-top:10px">Resend and Brevo work straight from the page, no server needed. Use an app password for Gmail, never your normal one.</p></div>'+
+  '<div class="card"><h3 class="serif" style="font-size:19px;margin:0 0 4px">Send a campaign</h3><p class="muted small" style="margin:0 0 14px">Each target gets their own tracked link. Subject and body come from your newest template, and {link} is replaced per person.</p>'+
+  (camps?('<div class="grid" style="grid-template-columns:1fr auto;align-items:end"><div><label>Campaign</label><select id="sendcamp">'+camps+'</select></div><button class="btn pri" id="gocamp">Send</button></div>'):'<div class="empty">No campaigns yet. Add one in Campaigns.</div>')+
+  '</div>';
   shell('/sending',body);
-  $('#savep').onclick=function(){
-    var n=$('#pn').value.trim();if(!n)return toast('Name it');
-    DB.profiles.push({id:uid('sp'),name:n,from:$('#pf').value,host:$('#ph').value,port:$('#pp').value,user:$('#pu').value});save();render();toast('Saved');
+  var sel=$('#mprov');if(sel)sel.value=c.provider||'auto';
+  $('#msave').onclick=function(){
+    DB.settings=DB.settings||{};
+    DB.settings.mail={provider:$('#mprov').value,apiKey:$('#mkey').value.trim(),fromName:$('#mfn').value.trim(),fromEmail:$('#mfe').value.trim(),host:$('#mh').value.trim(),port:$('#mp').value.trim(),user:$('#mu').value.trim(),pass:$('#mpw').value,endpoint:$('#mep').value.trim()};
+    save();render();toast('Sender saved');
   };
+  $('#mtest').onclick=function(){
+    var to=$('#mfe').value.trim();
+    if(!to)return toast('Add a from address first');
+    sendMail({to:to,subject:'WebMirror test',html:'<p>Your sender works. This is a test from WebMirror.</p>'},function(good,info){toast(good?'Test sent':'Failed: '+info)});
+  };
+  if($('#gocamp'))$('#gocamp').onclick=function(){sendCampaign($('#sendcamp').value)};
 }
 
 /* ---------- submissions ---------- */
