@@ -195,14 +195,35 @@
   }
 
   /* ---------- OCR ---------- */
-  function ocr(dataUrl){
+  function preprocess(img){
+    var sc=Math.min(2.2,Math.max(1,1600/img.width));
+    var W=Math.round(img.width*sc),H=Math.round(img.height*sc);
+    var cv=document.createElement('canvas');cv.width=W;cv.height=H;
+    var ctx=cv.getContext('2d');
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+    ctx.drawImage(img,0,0,W,H);
+    try{
+      var id=ctx.getImageData(0,0,W,H),d=id.data;
+      for(var i=0;i<d.length;i+=4){
+        var g=0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2];
+        d[i]=d[i+1]=d[i+2]=g;
+      }
+      ctx.putImageData(id,0,0);
+    }catch(e){}
+    return {canvas:cv,W:W,H:H};
+  }
+  function ocr(img){
     return ensureOcr().then(function(){
-      return window.Tesseract.recognize(dataUrl,'eng');
-    }).then(function(res){
-      var words=((res.data&&res.data.words)||[]).filter(function(w){return w.text&&w.text.trim()});
-      return words.map(function(w){return {text:w.text.trim(),x0:w.bbox.x0,y0:w.bbox.y0,x1:w.bbox.x1,y1:w.bbox.y1,h:w.bbox.y1-w.bbox.y0,conf:w.confidence}});
+      var pre=preprocess(img);
+      return window.Tesseract.recognize(pre.canvas,'eng').then(function(res){
+        var words=((res.data&&res.data.words)||[]).filter(function(w){return w.text&&w.text.trim()&&w.confidence>40});
+        return words.map(function(w){
+          return {text:w.text.trim(),x0:w.bbox.x0/pre.W,y0:w.bbox.y0/pre.H,x1:w.bbox.x1/pre.W,y1:w.bbox.y1/pre.H,h:(w.bbox.y1-w.bbox.y0)/pre.H,conf:w.confidence};
+        });
+      });
     }).catch(function(){return []});
   }
+
   function ocrLines(words){
     if(!words||!words.length)return [];
     var ws=words.slice().sort(function(a,b){return ((a.y0+a.y1)/2)-((b.y0+b.y1)/2)});
@@ -294,10 +315,22 @@
       }
     }
     if(!s.fields.length){
-      // no readable labels: fall back to the pixel boxes, then to a sensible pair
+      // no readable labels: use the pixel boxes, naming each from the line just above it
       if(m.fields.length){
         m.fields.forEach(function(f,i){
-          s.fields.push({label:'Field '+(i+1),placeholder:'',type:'text',column:(f.x+f.w/2>0.5&&m.columns===2)?1:0,x:f.x});
+          var above=lines.filter(function(L){
+            return L.cy>f.y-0.075&&L.cy<f.y+0.004&&L.x0>=f.x-0.05&&L.x0<=f.x+f.w*0.9;
+          }).sort(function(a,b){return b.cy-a.cy});
+          var inside=lines.filter(function(L){
+            return L.cy>f.y&&L.cy<f.y+f.h+0.01&&L.x0>=f.x-0.03&&L.x0<=f.x+f.w*0.9;
+          }).sort(function(a,b){return b.h-a.h});
+          var lb=above.length?above[0].text.replace(/[:*]+$/,'').trim():'';
+          var ph=inside.length?inside[0].text:'';
+          var t=(lb+' '+ph).toLowerCase(),type='text';
+          if(/password|passcode|pwd/.test(t))type='password';
+          else if(/e-?mail|mail/.test(t))type='email';
+          else if(/phone|mobile|tel/.test(t))type='tel';
+          s.fields.push({label:lb||('Field '+(i+1)),placeholder:(ph&&ph.length<=48?ph:''),type:type,column:(f.x+f.w/2>0.5&&m.columns===2)?1:0,x:f.x});
         });
       }else{
         s.fields=[{label:'Email address',placeholder:'you@company.com',type:'email',column:0,x:0.3},{label:'Password',placeholder:'Enter your password',type:'password',column:0,x:0.3}];
@@ -312,7 +345,11 @@
     }
     var inForm=function(L){return L.x0>formX-0.09&&L.x0<formX+0.30};
     var firstY=labelLines.length?labelLines[0].cy:1;
-    var cand=rest.filter(function(L){return L.cy<firstY-0.004&&!used[L.text]&&inForm(L)});
+    var cand=rest.filter(function(L){
+      if(L.cy>=firstY-0.004||used[L.text]||!inForm(L))return false;
+      if(m.btn&&L.cy>=m.btn.y-0.012&&L.cy<=m.btn.y+m.btn.h+0.012)return false;
+      return true;
+    });
     var head=cand.slice().sort(function(a,b){return b.h-a.h});
     if(head.length){
       s.heading=head[0].text.slice(0,90);
@@ -398,10 +435,7 @@
       img.onload=function(){
         var m;
         try{m=measure(img)}catch(e){m=null}
-        ocr(dataUrl).then(function(words){
-          words=(words||[]).map(function(w){
-            return {text:w.text,x0:w.x0/img.width,y0:w.y0/img.height,x1:w.x1/img.width,y1:w.y1/img.height,h:w.h/img.height,conf:w.conf};
-          });
+        ocr(img).then(function(words){
           var spec;
           if(!m){
             spec={bg:[255,255,255],text:[24,24,24],accent:[255,107,74],panel:null,card:null,columns:1,heading:'Sign in',sub:'Enter your details to continue.',fields:[{label:'Email address',placeholder:'you@company.com',type:'email',column:0},{label:'Password',placeholder:'Enter your password',type:'password',column:0}],button:'Continue',btnColor:[255,107,74]};
