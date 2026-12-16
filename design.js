@@ -512,6 +512,9 @@
     var panelRight=s.panelSide==='right';
     var panelBg=s.panel?hex(s.panel):accent;
     var onPanel=lumOf(s.panel||[255,255,255])>0.62?'#12100E':'#ffffff';
+    var ff0="Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+    var band=s.band?hex(s.band):'',onBand=s.band?(lumOf(s.band)>0.62?'#12100E':'#ffffff'):'';
+    var foot=s.foot?hex(s.foot):'',onFoot=s.foot?(lumOf(s.foot)>0.62?'#12100E':'#ffffff'):'';
 
     function field(f){
       var t=f.type||'text';
@@ -545,6 +548,7 @@
       '@media(max-width:820px){.wmp{flex-direction:column}.wmp-panel{padding:32px 24px}.wmp-panel h2{font-size:23px}.wmp-side{padding:28px 18px}.wmp-row{grid-template-columns:1fr}}'+
       '</style>'+
       '<div class="wmp">'+
+        (band?'<div class="wmp-band" style="flex:1 1 100%;background:'+band+';color:'+onBand+';padding:15px 28px;font:600 12px/1 '+ff0+';letter-spacing:.09em;text-transform:uppercase">'+esc(s.bandText||'')+'</div>':'')+
         (split?'<div class="wmp-panel"><h2>'+esc(s.panelText||'')+'</h2></div>':'')+
         '<div class="wmp-side"><div class="wmp-card'+(split?'':' plain')+'">'+
           '<h1>'+esc(s.heading)+'</h1>'+
@@ -553,6 +557,7 @@
           '<button class="wmp-b" type="submit">'+esc(s.button||'Continue')+'</button>'+
           '</form>'+
         '</div></div>'+
+        (foot?'<div class="wmp-foot" style="flex:1 1 100%;background:'+foot+';color:'+onFoot+';padding:20px 28px;font:400 12.5px/1.6 '+ff0+'">'+esc(s.footText||'')+'</div>':'')+
       '</div>';
     var ff="Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
     html=html.replace('<div class="wmp">','<div class="wmp" style="min-height:100vh;display:flex;flex-wrap:wrap;background:'+bg+';color:'+text+';font-family:'+ff+';margin:0"');
@@ -666,12 +671,15 @@
     function paintTheme(){
       var theme=wrap.querySelector('#wmr-theme');if(!theme)return;
       var sp=specs[cur]||{};
-      var picks=[['bg','Background'],['panel','Panel'],['card','Card'],['text','Text'],['accent','Accent']];
+      var picks=[['bg','Background'],['panel','Panel'],['card','Card'],['text','Text'],['accent','Accent'],['band','Top strip'],['foot','Bottom strip']];
       var html=picks.filter(function(p){return p[0]!=='panel'||sp.panel}).map(function(p){
         var v=p[0]==='accent'?(sp.btnColor||sp.accent):sp[p[0]];
         return '<label>'+p[1]+'<input type="color" data-k="'+p[0]+'" value="'+arr2hex(v)+'"></label>';
       }).join('');
       html+='<label>Font<select id="wmr-font"><option value="">From design</option><option value="sans"'+(fonts[cur]==='sans'?' selected':'')+'>Clean sans</option><option value="serif"'+(fonts[cur]==='serif'?' selected':'')+'>Serif</option><option value="mono"'+(fonts[cur]==='mono'?' selected':'')+'>Mono</option></select></label>';
+      html+='<button class="wmr-btn gh" id="wmr-band" style="padding:7px 13px;font-size:12px">'+(sp.band?'Remove top strip':'+ Top strip')+'</button>';
+      html+='<button class="wmr-btn gh" id="wmr-foot" style="padding:7px 13px;font-size:12px">'+(sp.foot?'Remove bottom strip':'+ Bottom strip')+'</button>';
+      if(sp.panel)html+='<button class="wmr-btn gh" id="wmr-swap" style="padding:7px 13px;font-size:12px">Swap panel side</button>';
       html+='<button class="wmr-btn gh" id="wmr-reread" style="padding:7px 13px;font-size:12px;margin-left:auto">Re-read from screenshot</button>';
       theme.innerHTML=html;
       theme.querySelectorAll('input[type=color]').forEach(function(inp){
@@ -682,6 +690,20 @@
         };
       });
       theme.querySelector('#wmr-font').onchange=function(){fonts[cur]=this.value;repaint()};
+      var b1=theme.querySelector('#wmr-band');
+      if(b1)b1.onclick=function(){
+        if(sp.band){delete sp.band;delete sp.bandText}
+        else{sp.band=(sp.panel||sp.btnColor||sp.accent||[18,53,43]).slice();sp.bandText=(sp.panelText||'Your brand').slice(0,40)}
+        repaint();
+      };
+      var b2=theme.querySelector('#wmr-foot');
+      if(b2)b2.onclick=function(){
+        if(sp.foot){delete sp.foot;delete sp.footText}
+        else{sp.foot=(sp.panel||sp.btnColor||sp.accent||[18,53,43]).slice();sp.footText='© '+(new Date()).getFullYear()+' · All rights reserved'}
+        repaint();
+      };
+      var b3=theme.querySelector('#wmr-swap');
+      if(b3)b3.onclick=function(){sp.panelSide=sp.panelSide==='right'?'left':'right';repaint()};
       theme.querySelector('#wmr-reread').onclick=function(){specs[cur]=clone(items[cur].spec);fonts[cur]='';repaint();toast('Colours re-read from the screenshot')};
     }
     function label(i){return (items.length>1?baseName+' '+(i+1):baseName)}
