@@ -464,7 +464,16 @@
       s.sub=subs.map(function(L){return L.text}).join(' ').slice(0,200);
     }
     if(!s.heading&&rest.length){s.heading=rest.slice().sort(function(a,b){return b.h-a.h})[0].text.slice(0,90)}
-    if(!s.heading)s.heading='Sign in';
+    function junk(t){
+      if(!t)return true;
+      var letters=(t.match(/[A-Za-z]/g)||[]).length;
+      return letters<3||letters<t.replace(/\s/g,'').length*0.6;
+    }
+    if(junk(s.heading)){
+      var anyLabel=s.fields.length?s.fields[0].label:'';
+      s.heading=/pass/i.test(anyLabel)?'Sign in':(/email|mail/i.test(anyLabel)?'Sign in':'Continue');
+    }
+    if(junk(s.panelText))s.panelText='';
     if(!s.sub)s.sub='Enter your details to continue.';
     // brand text on the panel side
     if(m.panel){
@@ -609,7 +618,8 @@
       code.value=edited[cur];
       pv.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0}</style></head><body>'+edited[cur]+'</body></html>';
       var spec=items[cur].spec||{};
-      note.textContent=(spec.columns===2?'2 columns · ':'1 column · ')+(spec.fields?spec.fields.length:0)+' field'+((spec.fields&&spec.fields.length===1)?'':'s')+' · text read from the screenshot';
+      var readTxt=(spec.fields||[]).map(function(f){return f.label}).join(' · ');
+      note.textContent=(spec.columns===2?'2 columns · ':'1 column · ')+(spec.fields?spec.fields.length:0)+' field'+((spec.fields&&spec.fields.length===1)?'':'s')+(readTxt?' · read: '+readTxt:'')+' · check the words, then save';
     }
     code.addEventListener('input',function(){
       edited[cur]=code.value;

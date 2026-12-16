@@ -9,7 +9,7 @@ textarea{width:100%;height:60vh;font:12px/1.6 ui-monospace,monospace;padding:12p
 iframe{width:100%;height:60vh;border:1px solid #E7E3DB;border-radius:12px;background:#fff}
 </style></head><body>
 <h1>Design check</h1><p class="m">Pick a screenshot. WebMirror reads the design and writes the code. Nothing is published from here.</p>
-<div class="row"><input type="file" id="f" accept="image/*"><button id="go">Read the design</button><span id="stat">idle</span></div>
+<div class="row"><input type="file" id="f" accept="image/*"><button id="go">Read the design</button><button id="rv" style="background:#26221c">Test the review screen</button><span id="stat">idle</span></div>
 <pre id="dbg" style="font:11px ui-monospace,monospace;background:#fff;border:1px solid #E7E3DB;border-radius:12px;padding:10px;max-height:30vh;overflow:auto;white-space:pre-wrap"></pre>
 <div class="grid"><textarea id="code" spellcheck="false"></textarea><iframe id="pv"></iframe></div>
 <script src="design.js"></script>
@@ -34,6 +34,11 @@ document.getElementById('go').onclick=function(){
       });
     };
     img.src=items[0].dataUrl;
+    document.getElementById('rv').onclick=function(){
+      WMDesign.review(items,'Login page',function(saved){
+        document.getElementById('stat').textContent='review saved '+saved.length+' page(s): '+saved[0].html.length+' bytes';
+      });
+    };
     window.__designDone=1;
   });
 };
