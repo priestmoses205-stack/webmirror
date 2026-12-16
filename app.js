@@ -214,6 +214,7 @@ function renderMirror(){
     var raw=await fetchThroughProxy(u);
     btn.textContent='Clone the page →';
     if(!raw){toast('That site refused the proxy. Use screenshots instead.');return}
+    raw=await inlineCss(raw,u);
     var c=cleanHtml(raw,u);
     addPage(name,c.title||name,c.html,'link',u);
     toast('Page cloned');go('/pages');
@@ -313,11 +314,33 @@ function buildFromFiles(files){
   });
 }
 async function fetchThroughProxy(u){
-  var proxies=['https://api.allorigins.win/raw?url='+encodeURIComponent(u),'https://corsproxy.io/?'+encodeURIComponent(u),'https://r.jina.ai/'+u];
+  var proxies=['https://api.allorigins.win/raw?url='+encodeURIComponent(u),'https://corsproxy.io/?'+encodeURIComponent(u),'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)];
   for(var i=0;i<proxies.length;i++){
     try{var r=await fetch(proxies[i]);if(r.ok){var t=await r.text();if(t&&t.length>300)return t}}catch(e){}
   }
   return null;
+}
+function absUrl(u,base){try{return new URL(u,base).href}catch(e){return u}}
+async function inlineCss(html,base){
+  try{
+    var doc=new DOMParser().parseFromString(html,'text/html');
+    var fix=function(css,ref){return css.replace(/url\((['"]?)([^)'"]+)\1\)/g,function(m,q,u){if(/^data:|^#/.test(u))return m;return 'url('+q+absUrl(u,ref)+q+')'})};
+    var links=Array.prototype.slice.call(doc.querySelectorAll('link[rel~="stylesheet"][href]')).slice(0,10);
+    for(var i=0;i<links.length;i++){
+      var href=absUrl(links[i].getAttribute('href'),base);
+      var css=await fetchThroughProxy(href);
+      if(css&&css.length>20&&!/^\s*</.test(css)){
+        var st=doc.createElement('style');st.textContent=fix(css,href);
+        links[i].parentNode.replaceChild(st,links[i]);
+      }
+    }
+    Array.prototype.slice.call(doc.querySelectorAll('style')).forEach(function(st){st.textContent=fix(st.textContent,base)});
+    Array.prototype.slice.call(doc.querySelectorAll('img[src],source[src]')).forEach(function(el){el.setAttribute('src',absUrl(el.getAttribute('src'),base))});
+    Array.prototype.slice.call(doc.querySelectorAll('a[href]')).forEach(function(el){var h=el.getAttribute('href');if(h&&h.charAt(0)!=='#'&&h.indexOf('javascript:')!==0)el.setAttribute('href',absUrl(h,base))});
+    Array.prototype.slice.call(doc.querySelectorAll('script,iframe,noscript')).forEach(function(el){el.remove()});
+    Array.prototype.slice.call(doc.querySelectorAll('[integrity]')).forEach(function(el){el.removeAttribute('integrity')});
+    return '<!doctype html>'+doc.documentElement.outerHTML;
+  }catch(e){return html}
 }
 function addPage(name,title,html,source,sourceUrl,layout){
   var slug=slugify(name)+'-'+Math.random().toString(36).slice(2,6);

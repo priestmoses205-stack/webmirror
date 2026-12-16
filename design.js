@@ -569,7 +569,8 @@
     html=html.replace('<p>','<p style="font-size:14.5px;line-height:1.5;color:'+muted+';margin:0 0 22px"');
     html=html.replace(/<label class="wmp-l"/g,'<label class="wmp-l" style="display:block;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:'+muted+';margin:16px 0 6px"');
     html=html.replace(/<input class="wmp-i"/g,'<input class="wmp-i" style="width:100%;box-sizing:border-box;padding:13px 14px;font-size:15px;color:'+text+';background:'+hex(mix(s.bg,96))+';border:1px solid '+line+';border-radius:10px;outline:none"');
-    html=html.replace('<button class="wmp-b"','<button class="wmp-b" style="width:100%;margin-top:22px;padding:14px;border:0;border-radius:999px;background:'+accent+';color:'+onAccent+';font-size:15px;font-weight:600;cursor:pointer"');
+    html=html.replace('<button class="wmp-b"','<button class="wmr-btn gh" id="wmr-pv2">Preview</button>'+
+      '<button class="wmp-b" style="width:100%;margin-top:22px;padding:14px;border:0;border-radius:999px;background:'+accent+';color:'+onAccent+';font-size:15px;font-weight:600;cursor:pointer"');
     return html;
   }
 
@@ -682,7 +683,13 @@
       if(sp.panel)html+='<button class="wmr-btn gh" id="wmr-swap" style="padding:7px 13px;font-size:12px">Swap panel side</button>';
       html+='<button class="wmr-btn gh" id="wmr-reread" style="padding:7px 13px;font-size:12px;margin-left:auto">Re-read from screenshot</button>';
       theme.innerHTML=html;
-      theme.querySelectorAll('input[type=color]').forEach(function(inp){
+      var pv2=wrap.querySelector('#wmr-pv2');
+    if(pv2)pv2.onclick=function(){
+      var w=window.open('','_blank');
+      if(!w){toast('Allow pop-ups to preview');return}
+      w.document.open();w.document.write(edited[cur]);w.document.close();
+    };
+    theme.querySelectorAll('input[type=color]').forEach(function(inp){
         inp.oninput=function(){
           var k=inp.dataset.k,a=hex2arr(inp.value);
           if(k==='accent'){sp.accent=a;if(sp.btnColor)sp.btnColor=a}else sp[k]=a;
