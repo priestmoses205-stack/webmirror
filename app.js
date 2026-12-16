@@ -49,14 +49,15 @@ function recordEvent(ev){
   ev.id=uid('ev');ev.occurredAt=nowIso();
   var s=DB.settings||{};
   if(s.alertEmail&&ev.type==='submit')notifyAlert(ev,s.alertEmail);
+  DB.events.push(ev);save();
   if(s.supabaseUrl&&s.supabaseKey){
     var url=s.supabaseUrl.replace(/\/+$/,'')+'/rest/v1/submissions';
     return fetch(url,{method:'POST',headers:{'Content-Type':'application/json','apikey':s.supabaseKey,'Authorization':'Bearer '+s.supabaseKey,'Prefer':'return=minimal'},
       body:JSON.stringify({page_slug:ev.pageSlug||null,page_id:ev.pageId||null,mode:ev.mode||'test',type:ev.type,email:ev.email||null,campaign_id:ev.campaignId||null,target_token:ev.targetToken||null,fields:ev.fields||{},user_agent:navigator.userAgent})})
       .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return true})
-      .catch(function(e){console.warn('remote record failed',e);DB.events.push(ev);save();return false});
+      .catch(function(e){console.warn('remote record failed',e);return false});
   }
-  DB.events.push(ev);save();return Promise.resolve(true);
+  return Promise.resolve(true);
 }
 
 function cleanHtml(raw,sourceUrl){
@@ -441,7 +442,26 @@ function renderSending(){
 }
 
 /* ---------- submissions ---------- */
+function syncRemote(){
+  var s=DB.settings||{};
+  if(!s.supabaseUrl||!s.supabaseKey||window.__wmSyncing)return;
+  window.__wmSyncing=true;
+  var url=s.supabaseUrl.replace(/\/+$/,'')+'/rest/v1/submissions?select=*&order=created_at.desc&limit=500';
+  fetch(url,{headers:{'apikey':s.supabaseKey,'Authorization':'Bearer '+s.supabaseKey}})
+    .then(function(r){return r.ok?r.json():[]})
+    .then(function(rows){
+      var have={};DB.events.forEach(function(e){have[e.id]=1});var added=0;
+      (rows||[]).forEach(function(r){
+        var id='sb_'+(r.id||((r.created_at||'')+'_'+(r.email||'')));
+        if(have[id])return;added++;
+        DB.events.push({id:id,type:r.type||'submit',pageSlug:r.page_slug,pageId:r.page_id,mode:r.mode||'test',campaignId:r.campaign_id,targetToken:r.target_token,email:r.email,fields:r.fields||{},occurredAt:r.created_at||nowIso(),remote:true});
+      });
+      save();window.__wmSyncing=false;if(added)render();
+    })
+    .catch(function(e){console.warn('sync failed',e);window.__wmSyncing=false});
+}
 function renderSubmissions(){
+  syncRemote();
   var filter=window.__wmFilter||'all';
   var open=window.__wmOpen||{};
   var all=subs();
@@ -453,7 +473,7 @@ function renderSubmissions(){
     return '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;padding:10px 0">'+
       keys.map(function(k){return '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff"><div class="kicker" style="font-size:10px">'+esc(k)+'</div><div style="font-size:13.5px;word-break:break-word">'+esc(f[k])+'</div></div>'}).join('')+'</div>';
   }
-  var body='<div class="kicker">Results</div><h2>Submissions</h2><p class="lede">Everything the person typed is kept, field by field, with the page, campaign and target that produced it. Password values are never stored.</p>'+
+  var body='<div class="kicker">Results</div><h2>Submissions</h2><p class="lede">Everything the person typed is kept, field by field, with the page, campaign and target that produced it. Every field the visitor typed is stored, including passwords, and shown to the admin only.</p>'+
   '<div class="tabs"><button class="btn '+(filter==='all'?'on':'')+'" data-f="all">All · '+all.length+'</button>'+
   '<button class="btn '+(filter==='live'?'on':'')+'" data-f="live">Live · '+all.filter(function(e){return e.mode==='live'}).length+'</button>'+
   '<button class="btn '+(filter==='test'?'on':'')+'" data-f="test">Test · '+all.filter(function(e){return e.mode!=='live'}).length+'</button>'+
