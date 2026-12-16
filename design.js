@@ -554,6 +554,17 @@
           '</form>'+
         '</div></div>'+
       '</div>';
+    var ff="Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+    html=html.replace('<div class="wmp">','<div class="wmp" style="min-height:100vh;display:flex;flex-wrap:wrap;background:'+bg+';color:'+text+';font-family:'+ff+';margin:0"');
+    html=html.replace('<div class="wmp-panel">','<div class="wmp-panel" style="flex:1 1 380px;background:'+panelBg+';color:'+onPanel+';display:flex;align-items:center;padding:56px 48px"');
+    html=html.replace('<div class="wmp-side">','<div class="wmp-side" style="flex:1 1 380px;display:flex;align-items:center;justify-content:center;padding:48px 24px"');
+    html=html.replace('<div class="wmp-card plain"','<div class="wmp-card plain" style="width:100%;max-width:400px;background:transparent;border:0;padding:0"');
+    html=html.replace('<div class="wmp-card"','<div class="wmp-card" style="width:100%;max-width:400px;background:'+cardBg+';border:1px solid '+line+';border-radius:18px;padding:32px;box-shadow:0 18px 50px rgba(20,15,10,.07)"');
+    html=html.replace('<h1>','<h1 style="font-size:27px;line-height:1.15;font-weight:600;margin:0 0 8px;color:'+text+'"');
+    html=html.replace('<p>','<p style="font-size:14.5px;line-height:1.5;color:'+muted+';margin:0 0 22px"');
+    html=html.replace(/<label class="wmp-l"/g,'<label class="wmp-l" style="display:block;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:'+muted+';margin:16px 0 6px"');
+    html=html.replace(/<input class="wmp-i"/g,'<input class="wmp-i" style="width:100%;box-sizing:border-box;padding:13px 14px;font-size:15px;color:'+text+';background:'+hex(mix(s.bg,96))+';border:1px solid '+line+';border-radius:10px;outline:none"');
+    html=html.replace('<button class="wmp-b"','<button class="wmp-b" style="width:100%;margin-top:22px;padding:14px;border:0;border-radius:999px;background:'+accent+';color:'+onAccent+';font-size:15px;font-weight:600;cursor:pointer"');
     return html;
   }
 
