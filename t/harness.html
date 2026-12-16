@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{font:13px monospace;white-space:pre-wrap;padding:16px}</style></head>
+<body><div id="out">working…</div>
+<img id="src" src="design.png" style="display:none">
+<script src="../design.js"></script>
+<script>
+var img=document.getElementById('src');
+img.onload=function(){
+  var fr=new FileReader();
+  fetch('design.png').then(function(r){return r.blob()}).then(function(b){
+    var f=new FileReader();
+    f.onload=function(){
+      WMDesign.readOne(f.result).then(function(res){
+        window.__html=res.html;
+        window.__spec=JSON.stringify(res.spec,null,1);
+        document.getElementById('out').textContent='SPEC\n'+window.__spec+'\n\nHTML\n'+res.html;
+        document.title='done';
+      });
+    };
+    f.readAsDataURL(b);
+  });
+};
+</script></body></html>

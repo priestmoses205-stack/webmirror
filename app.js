@@ -197,7 +197,7 @@ function renderMirror(){
   var body='<div class="kicker">Capture</div><h2>Mirror a page</h2><p class="lede">Three ways in. A link is fetched through a public proxy from your browser, so locked-down sites will refuse it. Screenshots always work.</p>'+
   '<div class="tabs"><button class="btn on" data-tab="url">From a link</button><button class="btn" data-tab="shot">From screenshots</button><button class="btn" data-tab="html">Paste HTML</button><button class="btn" data-tab="blank">Blank page</button></div>'+
   '<div class="card" id="t-url"><label>Page URL</label><input id="u" placeholder="https://example.com/pricing" value="'+(pre?esc(decodeURIComponent(pre)):'')+'"><label>Page name</label><input id="un" placeholder="Pricing"><button class="btn pri" id="go-url" style="margin-top:20px">Clone the page →</button><p class="muted small" style="margin-top:12px">If the source blocks the proxy, switch to screenshots.</p></div>'+
-  '<div class="card" id="t-shot" style="display:none"><div class="dz" id="dz"><b>Drop screenshots here</b><span class="muted small">One page per image, in order. Click to choose files.</span><input id="shots" type="file" accept="image/*" multiple style="display:none"></div><label>Page name</label><input id="sn" placeholder="Login page"><button class="btn pri" id="go-shot" style="margin-top:20px">Build from screenshots</button><p class="muted small" style="margin-top:12px">Each image becomes the page background with a working email and password form laid over it, so the flow submits properly.</p></div>'+
+  '<div class="card" id="t-shot" style="display:none"><div class="dz" id="dz"><b>Drop a design screenshot</b><span class="muted small">One page per image, in order. Click to choose files.</span><input id="shots" type="file" accept="image/*" multiple style="display:none"></div><label>Page name</label><input id="sn" placeholder="Login page"><button class="btn pri" id="go-shot" style="margin-top:20px">Read the design → code</button><p class="muted small" style="margin-top:12px">The screenshot is a design reference only. WebMirror studies the layout, colours and wording, writes real HTML and CSS that recreates the page, and shows you the code to edit before anything is saved or switched to live. Nothing is pasted in as an image.</p></div>'+
   '<div class="card" id="t-html" style="display:none"><label>Page name</label><input id="hn" placeholder="My page"><label>HTML</label><textarea id="h" placeholder="<h1>Hello</h1>"></textarea><button class="btn pri" id="go-html" style="margin-top:20px">Save page</button></div>'+
   '<div class="card" id="t-blank" style="display:none"><label>Page name</label><input id="bn" placeholder="New page"><button class="btn pri" id="go-blank" style="margin-top:20px">Create blank page</button></div>';
   shell('/mirror',body);
@@ -294,27 +294,22 @@ function detectFields(imageUrl,cb){
 function buildFromFiles(files){
   var list=Array.prototype.slice.call(files);
   var name=($('#sn')&&$('#sn').value.trim())||'Screenshot page';
-  var made=[],done=0;
-  list.forEach(function(file,idx){
-    var fr=new FileReader();
-    fr.onload=function(){
-      var nm=(list.length>1?name+' '+(idx+1):name);
-      var data=fr.result;
-      var layout={left:26,top:44,width:48,transparent:false,btnColor:'#FF6B4A',btnLabel:'Continue'};
-      detectFields(data,function(det){
-        if(det){layout.left=det.left;layout.top=det.top;layout.width=det.width}
-        var p=addPage(nm,nm,screenshotHtml(data,layout),'screenshot','',layout);
-        p.image=data;made.push(p);done++;
-        if(done===list.length){
-          made.sort(function(a,b){return made.indexOf(a)-made.indexOf(b)});
-          made.forEach(function(pg,i){if(i<made.length-1){pg.onSubmit='next';pg.nextPageId=made[i+1].id}else{pg.onSubmit='success'}});
-          save();
-          toast('Built '+made.length+' page'+(made.length>1?'s, linked in order':'')+(det?' · fields auto-placed':''));
-          go('/pages');
-        }
+  toast('Reading the design…');
+  window.WMDesign.fromScreenshots(list,function(items){
+    if(!items.length){toast('Could not read those images');return}
+    window.WMDesign.review(items,name,function(saved){
+      var made=saved.map(function(r){
+        var p=addPage(r.name,r.name,r.html,'design','');
+        p.designRef=r.designRef||'';
+        return p;
       });
-    };
-    fr.readAsDataURL(file);
+      made.forEach(function(pg,i){
+        if(i<made.length-1){pg.onSubmit='next';pg.nextPageId=made[i+1].id}else{pg.onSubmit='success'}
+      });
+      save();
+      toast('Built '+made.length+' page'+(made.length>1?'s, linked in order':'')+' · code written from the design');
+      go('/pages');
+    });
   });
 }
 async function fetchThroughProxy(u){
@@ -380,6 +375,11 @@ function layoutCard(p){
   '<div><label>Fields</label><select id="ly-t2"><option value="solid"'+(L.transparent?'':' selected')+'>Visible boxes</option><option value="clear"'+(L.transparent?' selected':'')+'>Invisible over image</option></select></div>'+
   '</div></div>';
 }
+function designRefCard(p){
+  return '<div class="card" style="margin-bottom:18px"><h3 class="serif" style="font-size:18px;margin:0 0 4px">Design reference</h3>'+
+  '<p class="muted small" style="margin:0 0 10px">The screenshot WebMirror read. It is not published - the page is the code below, so edit it freely.</p>'+
+  '<img src="'+p.designRef+'" alt="design reference" style="max-width:280px;border:1px solid var(--line);border-radius:12px;display:block"></div>';
+}
 function renderEditor(id){
   var p=getPage(id);if(!p){go('/pages');return}
   var opts=DB.pages.filter(function(x){return x.id!==p.id}).map(function(x){return '<option value="'+x.id+'" '+(p.nextPageId===x.id?'selected':'')+'>'+esc(x.name)+'</option>'}).join('');
@@ -390,7 +390,7 @@ function renderEditor(id){
     '<div><label>After they submit</label><select id="os"><option value="success"'+(p.onSubmit==='success'?' selected':'')+'>Send to admin, show success</option><option value="next"'+(p.onSubmit==='next'?' selected':'')+'>Send to admin, then next page</option><option value="close"'+(p.onSubmit==='close'?' selected':'')+'>Send to admin, then close</option></select></div>'+
     '<div><label>Success screen</label><select id="sv"><option value="thanks"'+(p.successVariant==='thanks'?' selected':'')+'>Thank you</option><option value="verify"'+(p.successVariant==='verify'?' selected':'')+'>Verification complete</option><option value="security"'+(p.successVariant==='security'?' selected':'')+'>Security test notice</option></select></div>'+
   '</div><label>Next page</label><select id="np"><option value="">(none)</option>'+opts+'</select></div>'+
-  (p.image?layoutCard(p):'')+
+  (p.image?layoutCard(p):'')+(p.designRef?designRefCard(p):'')+
   '<div class="editor-grid"><div class="card" style="padding:0;overflow:hidden"><div class="btabs" style="border-bottom:1px solid var(--line);padding:10px 14px"><span class="kicker">HTML</span></div><textarea id="html" style="border:0;border-radius:0;min-height:420px;background:#FCFAF7">'+esc(p.html)+'</textarea></div>'+
   '<div class="card" style="padding:0;overflow:hidden"><div class="btabs" style="border-bottom:1px solid var(--line);padding:10px 14px"><span class="kicker">Live preview</span></div><iframe id="pv" style="width:100%;height:420px;border:0;background:#fff;display:block"></iframe></div></div>';
   shell('/pages',body);
