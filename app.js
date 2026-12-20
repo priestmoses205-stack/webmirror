@@ -360,6 +360,43 @@ async function fetchThroughProxy(u){
   }
   return best;
 }
+function absUrl(u,base){try{return new URL(u,base||location.href).href}catch(e){return u}}
+async function inlineCss(html,base){
+  try{
+    var doc=new DOMParser().parseFromString(html,'text/html');
+    function fix(txt,ref){return String(txt).replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/g,function(m,q,u){
+      if(/^data:|^blob:|^#/.test(u))return m;
+      return 'url('+q+absUrl(u,ref)+q+')';
+    })}
+    var links=Array.prototype.slice.call(doc.querySelectorAll('link[rel~="stylesheet"][href]')).slice(0,10);
+    for(var i=0;i<links.length;i++){
+      var href=absUrl(links[i].getAttribute('href'),base);
+      var css=await fetchThroughProxy(href);
+      if(css&&css.length>20&&/<|{/.test(css)){
+        var st=doc.createElement('style');
+        st.setAttribute('data-from',href);
+        st.textContent=fix(css,href);
+        links[i].parentNode.replaceChild(st,links[i]);
+      }else{
+        links[i].setAttribute('href',href);
+      }
+    }
+    Array.prototype.slice.call(doc.querySelectorAll('style')).forEach(function(st){
+      if(!st.getAttribute('data-from'))st.textContent=fix(st.textContent,base);
+    });
+    Array.prototype.slice.call(doc.querySelectorAll('img[src],source[src],video[poster]')).forEach(function(el){
+      var a=el.hasAttribute('poster')?'poster':'src';
+      el.setAttribute(a,absUrl(el.getAttribute(a),base));
+    });
+    Array.prototype.slice.call(doc.querySelectorAll('a[href]')).forEach(function(el){
+      var h=el.getAttribute('href');
+      if(h&&h.charAt(0)!=='#'&&h.indexOf('javascript:')!==0)el.setAttribute('href',absUrl(h,base));
+    });
+    Array.prototype.slice.call(doc.querySelectorAll('script,iframe,noscript,object,embed')).forEach(function(el){el.remove()});
+    Array.prototype.slice.call(doc.querySelectorAll('[integrity],[crossorigin]')).forEach(function(el){el.removeAttribute('integrity');el.removeAttribute('crossorigin')});
+    return '<!doctype html>'+doc.documentElement.outerHTML;
+  }catch(e){return html}
+}
 function addPage(name,title,html,source,sourceUrl,layout){
   var slug=slugify(name)+'-'+Math.random().toString(36).slice(2,6);
   var p={id:uid('pg'),name:name,title:title||name,slug:slug,html:html,source:source,sourceUrl:sourceUrl||'',mode:'test',onSubmit:'success',nextPageId:'',successVariant:'thanks',layout:layout||null,image:'',created:nowIso()};
