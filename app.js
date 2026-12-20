@@ -29,7 +29,8 @@ function pageLink(slug){return baseUrl()+'#/p/'+slug}
 function b64u(bytes){var s='';for(var i=0;i<bytes.length;i++)s+=String.fromCharCode(bytes[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function unb64u(str){var s=String(str).replace(/-/g,'+').replace(/_/g,'/');var pad=s.length%4?4-s.length%4:0;while(pad--)s+='=';var bin=atob(s);var out=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out}
 async function packPage(p){
-  var json=JSON.stringify({n:p.name,t:p.title,h:p.html,m:p.mode});
+  var slim=String(p.html||'').replace(/<!--[\s\S]*?-->/g,'').replace(/>\s+</g,'><').replace(/\s{2,}/g,' ');
+  var json=JSON.stringify({n:p.name,t:p.title,h:slim,m:p.mode});
   var bytes=new TextEncoder().encode(json);
   if(window.CompressionStream){
     try{
@@ -214,7 +215,7 @@ function renderDashboard(){
    '<a class="btn sm" href="#/sending" style="margin-top:14px">'+(p?'Manage sending':'Set up sending')+'</a></div>'+
   '</div>'+
   '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:4px"><h3 class="serif" style="font-size:19px;margin:0">Your pages</h3><a class="btn sm" href="#/pages">Manage</a></div>'+
-   (DB.pages.slice(0,6).map(function(pg){return '<div style="border-top:1px solid var(--line);padding:11px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong style="font-weight:500">'+esc(pg.name)+'</strong><span class="pill '+(pg.mode==='live'?'live':'test')+'">'+(pg.mode==='live'?'live':'test')+'</span><a class="mono small" href="'+pageLink(pg.slug)+'" target="_blank" rel="noopener" style="margin-left:auto">'+esc(pg.slug)+'</a></div>'}).join('')||'<div class="empty" style="margin-top:12px">No pages yet.</div>')+'</div>';
+   (DB.pages.slice(0,6).map(function(pg){return '<div style="border-top:1px solid var(--line);padding:11px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong style="font-weight:500">'+esc(pg.name)+'</strong><span class="pill '+(pg.mode==='live'?'live':'test')+'">'+(pg.mode==='live'?'live':'test')+'</span><button class="btn sm" data-open="'+pg.id+'" style="margin-left:auto">Open</button></div>'}).join('')||'<div class="empty" style="margin-top:12px">No pages yet.</div>')+'</div>';
   shell('/dashboard',body);
 }
 function stat(t,v,href){return '<a class="card" href="'+href+'"><div class="kicker">'+t+'</div><div class="stat" style="margin-top:6px">'+v+'</div></a>'}
@@ -469,7 +470,7 @@ function renderEditor(id){
   var p=getPage(id);if(!p){go('/pages');return}
   var opts=DB.pages.filter(function(x){return x.id!==p.id}).map(function(x){return '<option value="'+x.id+'" '+(p.nextPageId===x.id?'selected':'')+'>'+esc(x.name)+'</option>'}).join('');
   var body='<div class="kicker">Editor</div><h2>'+esc(p.name)+'</h2><p class="lede mono">'+esc(pageLink(p.slug))+'</p>'+
-  '<div class="row" style="margin-bottom:20px"><button class="btn sm" data-copy="'+esc(pageLink(p.slug))+'">Copy link</button><a class="btn sm" href="'+pageLink(p.slug)+'" target="_blank" rel="noopener">Open</a><button class="btn pri sm" id="save">Save changes</button></div>'+
+  '<div class="row" style="margin-bottom:20px"><button class="btn sm" data-copyid="'+p.id+'">Copy link</button><button class="btn sm" data-open="'+p.id+'">Open</button><button class="btn pri sm" id="save">Save changes</button></div>'+
   '<div class="card" style="margin-bottom:18px"><div class="grid" style="grid-template-columns:1fr 1fr 1fr">'+
     '<div><label>Page name</label><input id="nm" value="'+esc(p.name)+'"></div>'+
     '<div><label>After they submit</label><select id="os"><option value="success"'+(p.onSubmit==='success'?' selected':'')+'>Send to admin, show success</option><option value="next"'+(p.onSubmit==='next'?' selected':'')+'>Send to admin, then next page</option><option value="close"'+(p.onSubmit==='close'?' selected':'')+'>Send to admin, then close</option></select></div>'+
