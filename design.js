@@ -594,8 +594,46 @@
       img.src=dataUrl;
     });
   }
+  function aiCfg(){
+    try{
+      var st=(JSON.parse(localStorage.getItem('wm_db_v1')||'{}').settings)||{};
+      return {key:String(st.aiKey||'').trim(),model:String(st.aiModel||'gemini-2.5-flash').trim()||'gemini-2.5-flash'};
+    }catch(e){return {key:'',model:'gemini-2.5-flash'}}
+  }
+  var AI_PROMPT='Recreate the UI in this screenshot as ONE self-contained HTML document. Put all CSS in a single <style> tag inside the document. Match the colours exactly as they appear (sample the real hex values from the image), the spacing, the type sizes and weights, the alignment and the overall layout. Reproduce every visible word exactly, including labels, headings and button text. Use real form controls: input with the right type (email, password, tel, text), label, button. Keep it responsive and centred like the original. No external images, no external fonts, no scripts, no JavaScript. Return only the HTML document, with no explanation and no markdown fences.';
+  async function aiRead(dataUrl,cfg){
+    var b64=String(dataUrl).split(',')[1]||'';
+    var mime=(String(dataUrl).match(/^data:([^;]+);/)||[])[1]||'image/png';
+    var body={contents:[{parts:[{text:AI_PROMPT},{inline_data:{mime_type:mime,data:b64}}]}]};
+    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(cfg.model)+':generateContent?key='+encodeURIComponent(cfg.key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok){var t='';try{t=await r.text()}catch(e){}throw new Error('AI '+r.status+' '+t.slice(0,120))}
+    var j=await r.json();
+    var parts=(((j.candidates||[])[0]||{}).content||{}).parts||[];
+    var text=parts.map(function(p){return p.text||''}).join('\n');
+    var fence=text.match(/```(?:html)?\s*([\s\S]*?)```/i);
+    if(fence)text=fence[1];
+    text=text.trim();
+    if(!/<html|<body|<div|<form/i.test(text))throw new Error('AI returned no HTML');
+    return text;
+  }
   function fromScreenshots(files,onDone,onError){
     var list=Array.prototype.slice.call(files),out=[],i=0;
+    var cfg=aiCfg();
+    if(cfg.key){
+      function aiNext(){
+        if(i>=list.length){onDone(out);return}
+        var fr=new FileReader();
+        fr.onload=function(){
+          aiRead(fr.result,cfg).then(function(html){
+            out.push({html:html,spec:null,ai:true,readTxt:'AI '+cfg.model,dataUrl:fr.result});
+            i++;aiNext();
+          }).catch(function(e){i++;aiNext()});
+        };
+        fr.onerror=function(){i++;aiNext()};
+        fr.readAsDataURL(list[i]);
+      }
+      aiNext();return;
+    }
     function next(){
       if(i>=list.length){onDone(out);return}
       var fr=new FileReader();
@@ -669,7 +707,8 @@
       paintTheme();
     }
     function paintTheme(){
-      var theme=wrap.querySelector('#wmr-theme');if(!theme)return;
+      var theme=wrap.querySelector('#wmr-theme');
+      if(items[cur]&&items[cur].ai){theme.innerHTML='';return}if(!theme)return;
       var sp=specs[cur]||{};
       var picks=[['bg','Background'],['panel','Panel'],['card','Card'],['text','Text'],['accent','Accent'],['band','Top strip'],['foot','Bottom strip']];
       var html=picks.filter(function(p){return p[0]!=='panel'||sp.panel}).map(function(p){
@@ -714,6 +753,7 @@
       var spec=specs[cur]||{};
       var readTxt=(spec.fields||[]).map(function(f){return f.label}).join(' · ');
       note.textContent=(spec.columns===2?'2 columns · ':'1 column · ')+(spec.fields?spec.fields.length:0)+' field'+((spec.fields&&spec.fields.length===1)?'':'s')+(readTxt?' · read: '+readTxt:'')+' · accent '+arr2hex(spec.btnColor||spec.accent)+' · tweak colours, then save';
+      if(items[cur]&&items[cur].ai)note.textContent='Rebuilt by AI from the screenshot · edit the code on the left, then save';
       paintTheme();
     }
     code.addEventListener('input',function(){

@@ -742,6 +742,7 @@ function runSelfTest(){
 function renderSettings(){
   var s=DB.settings||{};
   var body='<div class="kicker">Studio</div><h2>Settings</h2><p class="lede">Optional: connect Supabase so submissions from other devices are stored for real. Without it, events stay in this browser.</p>'+
+  '<div class="card" style="margin-bottom:20px"><h3 class="serif" style="font-size:18px;margin:0 0 6px">AI screenshot reader</h3><p class="muted small" style="margin:0 0 12px">Paste a Gemini API key and screenshots are rebuilt by a vision model, which is what makes them match the original colours and layout closely. Free key: aistudio.google.com/apikey</p><label>Gemini API key</label><input id="aik" value="'+esc(s.aiKey||'')+'" placeholder="AIza..."><label>Model</label><input id="aim" value="'+esc(s.aiModel||'gemini-2.5-flash')+'" placeholder="gemini-2.5-flash"><p class="muted small" style="margin-top:10px">Without a key, screenshots fall back to measuring the design and writing the code from that.</p></div>'+
   '<div class="card" style="margin-bottom:20px"><label>Supabase project URL</label><input id="su" value="'+esc(s.supabaseUrl||'')+'" placeholder="https://xxxx.supabase.co">'+
   '<label>Supabase anon key</label><input id="sk" value="'+esc(s.supabaseKey||'')+'" placeholder="eyJhbGci...">'+
   '<label>Alert email (works with no backend)</label><input id="ae" value="'+esc(s.alertEmail||'')+'" placeholder="you@yourdomain.com">'+
@@ -750,7 +751,7 @@ function renderSettings(){
   '<p class="muted small" style="margin-top:10px">Create a table named <span class="mono">submissions</span> with columns: page_slug, page_id, mode, type, email, campaign_id, target_token, user_agent. Allow insert for anon, no select.</p></div>'+
   '<div class="card"><h3 class="serif" style="font-size:18px;margin:0 0 10px">Danger zone</h3><button class="btn danger sm" id="wipe">Erase all local data</button></div>';
   shell('/settings',body);
-  $('#ss').onclick=function(){DB.settings={supabaseUrl:$('#su').value.trim(),supabaseKey:$('#sk').value.trim(),alertEmail:$('#ae').value.trim()};save();toast('Saved')};
+  $('#ss').onclick=function(){DB.settings=Object.assign({},DB.settings||{},{supabaseUrl:$('#su').value.trim(),supabaseKey:$('#sk').value.trim(),alertEmail:$('#ae').value.trim(),aiKey:$('#aik').value.trim(),aiModel:($('#aim').value.trim()||'gemini-2.5-flash')});save();toast('Saved')};
   $('#wipe').onclick=function(){if(confirm('Erase everything on this device?')){localStorage.removeItem(K);location.reload()}};
 }
 
